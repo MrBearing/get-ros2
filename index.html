@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="An unofficial ROS 2 installer for Ubuntu. Check supported environments, verify the download, and install the matching ROS 2 LTS distribution.">
+  <meta name="description" content="An unofficial ROS 2 installer for Ubuntu LTS and RHEL-family systems. Check supported environments, verify the download, and install the matching ROS 2 LTS distribution.">
   <meta name="theme-color" content="#173e32">
-  <meta property="og:title" content="get-ros2.com — Install ROS 2 on Ubuntu">
-  <meta property="og:description" content="An unofficial ROS 2 installer for Ubuntu. Find installation commands, supported environments, and checksum verification instructions. Provided WITHOUT WARRANTY.">
+  <meta property="og:title" content="get-ros2.com — Install ROS 2 on Ubuntu and RHEL">
+  <meta property="og:description" content="An unofficial ROS 2 installer for Ubuntu LTS and RHEL 8, 9 and 10. Find installation commands, supported environments, and checksum verification instructions. Provided WITHOUT WARRANTY.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://get-ros2.com/">
-  <title>get-ros2.com — Install ROS 2 on Ubuntu</title>
+  <title>get-ros2.com — Install ROS 2 on Ubuntu and RHEL</title>
   <style>
     :root { color-scheme: light; --paper: #f6f5ef; --ink: #172e26; --muted: #526258; --green: #173e32; --line: #d5dacf; --mint: #c4e8b3; }
     * { box-sizing: border-box; }
@@ -105,12 +105,12 @@
   <main id="main" class="wrap">
     <div class="hero">
       <div>
-        <p class="eyebrow">A ROS 2 installer for Ubuntu</p>
+        <p class="eyebrow">A ROS 2 installer for Ubuntu and RHEL</p>
         <h1>ROS 2.<br><span>Get started.</span></h1>
       </div>
       <div>
-        <p class="intro">Install ROS 2 with a single command. The script detects your Ubuntu version and CPU architecture, then installs the matching ROS 2 LTS distribution using official APT packages.</p>
-        <div class="tags" aria-label="Installer features"><span class="tag">POSIX sh</span><span class="tag">Ubuntu LTS</span><span class="tag">Open source · MIT</span></div>
+        <p class="intro">Install ROS 2 with a single command. The script detects your OS version and CPU architecture, then installs the matching ROS 2 LTS distribution using official APT or DNF packages.</p>
+        <div class="tags" aria-label="Installer features"><span class="tag">POSIX sh</span><span class="tag">Ubuntu LTS</span><span class="tag">RHEL 8 / 9 / 10</span><span class="tag">Open source · MIT</span></div>
       </div>
     </div>
 
@@ -124,13 +124,13 @@
         <pre class="install-command"><code id="install-command">curl -fsSL https://get-ros2.com/install.sh | sh</code></pre>
         <div class="terminal-bottom"><p>Want to inspect it first? <a href="install.sh">Read install.sh</a></p><p class="status" id="install-command-status" role="status" aria-live="polite"></p></div>
       </div>
-      <p class="under-command"><span>Requires internet access, a working APT configuration, and root or sudo privileges.</span><a href="#verify">Verify the download before installing ↓</a></p>
+      <p class="under-command"><span>Requires internet access, a working APT or DNF configuration, and root or sudo privileges.</span><a href="#verify">Verify the download before installing ↓</a></p>
       <noscript><p>JavaScript is disabled. Select and copy the displayed commands manually.</p></noscript>
     </section>
 
     <section id="source-build" class="section" aria-labelledby="source-build-heading">
       <div class="section-heading"><h2 id="source-build-heading">Set up a source build</h2></div>
-      <p>Prepare a ROS 2 Rolling build environment on Ubuntu 26.04 (amd64 or arm64). Run this as your regular user with sudo access. The script installs development tools, prepares rosdep, and prints the commands for checking out and building ROS 2.</p>
+      <p>Prepare a ROS 2 Rolling build environment on Ubuntu 26.04 (amd64 or arm64). Source setup supports Ubuntu only. Run this as your regular user with sudo access. The script installs development tools, prepares rosdep, and prints the commands for checking out and building ROS 2.</p>
       <div class="terminal">
         <div class="terminal-bar"><span class="label">Rolling · Ubuntu 26.04</span><button type="button" data-copy="source-command" aria-label="Copy source setup command" hidden>Copy command</button></div>
         <pre class="install-command"><code id="source-command">curl -fsSL https://get-ros2.com/setup-source.sh | sh</code></pre>
@@ -143,22 +143,26 @@
       <div class="section-heading"><h2 id="supported-heading">Supported environments</h2><span class="label">01 / Compatibility</span></div>
       <table>
         <caption>Supported environments and automatically selected ROS 2 distributions.</caption>
-        <thead><tr><th scope="col">Ubuntu</th><th scope="col">ROS 2</th><th scope="col">Architecture</th></tr></thead>
+        <thead><tr><th scope="col">Operating system</th><th scope="col">ROS 2</th><th scope="col">Packages</th><th scope="col">Architecture</th></tr></thead>
         <tbody>
-          <tr><th scope="row">22.04 LTS</th><td><span class="distro">Humble</span></td><td>amd64 / arm64</td></tr>
-          <tr><th scope="row">24.04 LTS</th><td><span class="distro">Jazzy</span></td><td>amd64 / arm64</td></tr>
-          <tr><th scope="row">26.04 LTS</th><td><span class="distro">Lyrical</span></td><td>amd64 / arm64</td></tr>
+          <tr><th scope="row">Ubuntu 22.04 LTS</th><td><span class="distro">Humble</span></td><td>APT</td><td>amd64 / arm64</td></tr>
+          <tr><th scope="row">Ubuntu 24.04 LTS</th><td><span class="distro">Jazzy</span></td><td>APT</td><td>amd64 / arm64</td></tr>
+          <tr><th scope="row">Ubuntu 26.04 LTS</th><td><span class="distro">Lyrical</span></td><td>APT</td><td>amd64 / arm64</td></tr>
+          <tr><th scope="row">RHEL 8 · Rocky Linux 8 · AlmaLinux 8</th><td><span class="distro">Humble</span></td><td>DNF</td><td>x86_64 / aarch64</td></tr>
+          <tr><th scope="row">RHEL 9 · Rocky Linux 9 · AlmaLinux 9</th><td><span class="distro">Jazzy</span></td><td>DNF</td><td>x86_64 / aarch64</td></tr>
+          <tr><th scope="row">RHEL 10 · Rocky Linux 10 · AlmaLinux 10</th><td><span class="distro">Lyrical</span></td><td>DNF</td><td>x86_64 / aarch64</td></tr>
         </tbody>
       </table>
       <div class="support-notes">
         <p><strong>The default installation includes RViz and demos.</strong> For servers and containers, use <code>--variant ros-base</code>. Preview the planned changes with <code>--dry-run</code>. See the <a href="README.md">README</a> for all available options.</p>
+        <p><strong>On RHEL, Rocky Linux and AlmaLinux</strong> the installer enables EPEL and CodeReady Builder, installs the official <code>ros2-release</code> repository package, and checks that every ROS 2 dependency is available first. CentOS 7, Fedora, CentOS Stream and Debian are not supported because the official ROS 2 repositories publish no binary metapackages for them.</p>
         <p><strong>Using Windows?</strong> Run the script inside a supported Ubuntu installation on WSL 2. This script does not support native Windows, macOS, other Linux distributions, or 32-bit environments. See the <a href="https://www.ros.org/blog/getting-started/">official ROS 2 installation instructions</a> for other platforms.</p>
       </div>
     </section>
 
     <section id="verify" class="section" aria-labelledby="verify-heading">
       <div class="section-heading"><h2 id="verify-heading">Inspect. Verify. Install.</h2><span class="label">02 / SHA-256</span></div>
-      <p class="verify-intro">Run the commands below on a supported Ubuntu system to download the installer and its checksum file into a temporary directory. The installer runs only if both downloads and the checksum check succeed.</p>
+      <p class="verify-intro">Run the commands below on a supported system to download the installer and its checksum file into a temporary directory. The installer runs only if both downloads and the checksum check succeed.</p>
       <div class="terminal">
         <div class="terminal-bar"><span class="label">Verify and install</span><button type="button" data-copy="verify-command" aria-label="Copy verification command" hidden>Copy command</button></div>
         <pre><code id="verify-command">(
@@ -183,7 +187,7 @@
       <div class="resources">
         <div class="resource"><a href="https://github.com/MrBearing/get-ros2/releases/latest">Latest release ↗</a><p>Download the installer and checksum file from the latest release's Assets section.</p></div>
         <div class="resource"><a href="README.md">See README →</a><p>Find installer options, instructions for setting up your shell, and troubleshooting guidance for the version on this website.</p></div>
-        <div class="resource"><a href="https://github.com/MrBearing/get-ros2/issues">Report an issue ↗</a><p>Found a problem? Share your Ubuntu version, architecture, and relevant error output.</p></div>
+        <div class="resource"><a href="https://github.com/MrBearing/get-ros2/issues">Report an issue ↗</a><p>Found a problem? Share your OS version, architecture, and relevant error output.</p></div>
       </div>
       <p class="verify-result"><strong>Building ROS 2 from source?</strong> Use <a href="setup-source.sh">setup-source.sh</a> to prepare the development tools and rosdep. Source setup defaults to Rolling on Ubuntu 26.04; select stable distributions explicitly with <code>--distro</code>. See the <a href="https://github.com/MrBearing/get-ros2#build-ros-2-from-source">README</a> for supported environments, <a href="setup-source.sh.sha256">SHA-256 verification</a>, and the remaining build steps. The UNOFFICIAL / WITHOUT WARRANTY notices also apply to source setup.</p>
     </section>

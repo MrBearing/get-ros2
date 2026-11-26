@@ -1,6 +1,6 @@
 # get-ros2.com
 
-A POSIX `sh` script that detects the operating system, version, and CPU architecture, then installs the corresponding ROS 2 LTS distribution from official APT packages.
+A POSIX `sh` script that detects the operating system, version, and CPU architecture, then installs the corresponding ROS 2 LTS distribution from official APT or DNF packages.
 
 Visit [get-ros2.com](https://get-ros2.com/) for installation commands, supported environments, and checksum verification instructions.
 
@@ -8,11 +8,14 @@ Visit [get-ros2.com](https://get-ros2.com/) for installation commands, supported
 
 **Provided AS IS, WITHOUT WARRANTY OF ANY KIND.**
 
-| Ubuntu | Repository CI | Published installer |
+| OS | Repository CI | Published installer |
 | --- | --- | --- |
 | 22.04 | [![CI Ubuntu 22.04](https://github.com/MrBearing/get-ros2/actions/workflows/ci-ubuntu-22-04.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-ubuntu-22-04.yml) | [![Published Ubuntu 22.04](https://github.com/MrBearing/get-ros2/actions/workflows/published-ubuntu-22-04.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-ubuntu-22-04.yml) |
 | 24.04 | [![CI Ubuntu 24.04](https://github.com/MrBearing/get-ros2/actions/workflows/ci-ubuntu-24-04.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-ubuntu-24-04.yml) | [![Published Ubuntu 24.04](https://github.com/MrBearing/get-ros2/actions/workflows/published-ubuntu-24-04.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-ubuntu-24-04.yml) |
 | 26.04 | [![CI Ubuntu 26.04](https://github.com/MrBearing/get-ros2/actions/workflows/ci-ubuntu-26-04.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-ubuntu-26-04.yml) | [![Published Ubuntu 26.04](https://github.com/MrBearing/get-ros2/actions/workflows/published-ubuntu-26-04.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-ubuntu-26-04.yml) |
+| RHEL 8 | [![CI RHEL 8](https://github.com/MrBearing/get-ros2/actions/workflows/ci-rhel-8.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-rhel-8.yml) | [![Published RHEL 8](https://github.com/MrBearing/get-ros2/actions/workflows/published-rhel-8.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-rhel-8.yml) |
+| RHEL 9 | [![CI RHEL 9](https://github.com/MrBearing/get-ros2/actions/workflows/ci-rhel-9.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-rhel-9.yml) | [![Published RHEL 9](https://github.com/MrBearing/get-ros2/actions/workflows/published-rhel-9.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-rhel-9.yml) |
+| RHEL 10 | [![CI RHEL 10](https://github.com/MrBearing/get-ros2/actions/workflows/ci-rhel-10.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-rhel-10.yml) | [![Published RHEL 10](https://github.com/MrBearing/get-ros2/actions/workflows/published-rhel-10.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-rhel-10.yml) |
 
 ## Usage
 
@@ -47,7 +50,7 @@ Each deployed release provides `install.sh` and `install.sh.sha256` on [get-ros2
 
 ### Verify the currently deployed installer
 
-Run this on a supported Ubuntu system. It downloads both files into a new temporary directory and runs the downloaded installer only if every download and the checksum check succeed:
+Run this on a supported system. It downloads both files into a new temporary directory and runs the downloaded installer only if every download and the checksum check succeed:
 
 <!-- BEGIN verify-pages -->
 ```sh
@@ -91,17 +94,22 @@ A checksum verifies that the downloaded file matches the published checksum. It 
 
 ## Supported environments
 
-| OS | Codename | Automatically selected ROS 2 distribution | CPU |
+| OS | Package manager | Automatically selected ROS 2 distribution | CPU |
 | --- | --- | --- | --- |
-| Ubuntu 22.04 LTS | jammy | Humble | amd64 / arm64 |
-| Ubuntu 24.04 LTS | noble | Jazzy | amd64 / arm64 |
-| Ubuntu 26.04 LTS | resolute | Lyrical | amd64 / arm64 |
+| Ubuntu 22.04 LTS (jammy) | APT | Humble | amd64 / arm64 |
+| Ubuntu 24.04 LTS (noble) | APT | Jazzy | amd64 / arm64 |
+| Ubuntu 26.04 LTS (resolute) | APT | Lyrical | amd64 / arm64 |
+| RHEL 8, Rocky Linux 8, AlmaLinux 8 | DNF | Humble | x86_64 / aarch64 |
+| RHEL 9, Rocky Linux 9, AlmaLinux 9 | DNF | Jazzy | x86_64 / aarch64 |
+| RHEL 10, Rocky Linux 10, AlmaLinux 10 | DNF | Lyrical | x86_64 / aarch64 |
 
-These mappings follow the [official ROS installation guidance](https://www.ros.org/blog/getting-started/) (checked on 2026-09-15). The default variant is `desktop`, which includes RViz and demos. Use `ros-base` for servers or containers that do not need GUI tools.
+These mappings follow the [official ROS installation guidance](https://www.ros.org/blog/getting-started/) and [REP-2000](https://www.ros.org/reps/rep-2000.html) (checked on 2026-11-26). The default variant is `desktop`, which includes RViz and demos. Use `ros-base` for servers or containers that do not need GUI tools.
 
-On Windows, run the script inside a supported Ubuntu installation on WSL 2. The installer detects and stops on native Windows, macOS, Debian, RHEL-based distributions, Ubuntu derivatives, and 32-bit environments, and points to supported environments or the [official installation instructions](https://docs.ros.org/en/rolling/Installation.html). It does not reuse Ubuntu repositories on unverified operating systems.
+On RHEL-family systems the installer enables EPEL and the CodeReady Builder repository, installs the official `ros2-release` repository package, and checks that every ROS 2 dependency is available before installing. CentOS 7, Fedora, and CentOS Stream are not supported: the official ROS 2 RPM repository publishes Fedora packages for source builds only, and no binary metapackages. Debian is not supported for the same reason.
 
-Requirements: root or sudo privileges, an internet connection, and an Ubuntu environment with working APT configuration. For Ubuntu on Raspberry Pi or Jetson, make sure the userland is a supported Ubuntu release with the arm64 architecture.
+On Windows, run the script inside a supported Ubuntu installation on WSL 2. The installer detects and stops on native Windows, macOS, unsupported Linux distributions, Ubuntu derivatives, and 32-bit environments, and points to supported environments or the [official installation instructions](https://docs.ros.org/en/rolling/Installation.html). It does not reuse Ubuntu repositories on unverified operating systems.
+
+Requirements: root or sudo privileges, an internet connection, and a supported environment with working APT or DNF configuration. For Ubuntu on Raspberry Pi or Jetson, make sure the userland is a supported Ubuntu release with the arm64 architecture. RHEL-family containers usually run as root, so `sudo` is not required there.
 
 ## Options
 
@@ -285,21 +293,23 @@ External commands run with `LC_ALL=C`. The installer examines the failed step's 
 | `E_ARGUMENT` | Unknown arguments or missing values |
 | `E_CONFIRMATION` / `E_CANCELLED` | No interactive terminal, failed confirmation prompt, or declined confirmation; no changes are made |
 | `E_OS` / `E_ARCH` / `E_DISTRO` | Unsupported environment or incompatible OS/ROS combination |
-| `E_PACKAGE_MANAGER` / `E_DETECTION` | Missing APT/dpkg or failed environment detection |
+| `E_PACKAGE_MANAGER` / `E_DETECTION` | Missing APT/dpkg or DNF/rpm, or failed environment detection |
 | `E_PRIVILEGE` | Missing sudo, authentication failure, or insufficient privileges |
 | `E_DNS` / `E_NETWORK` | DNS failure, interrupted connection, or timeout |
 | `E_TLS` | Certificate, system clock, or proxy CA issue |
-| `E_SIGNATURE` | Missing or expired APT signing keys |
+| `E_SIGNATURE` | Missing or expired repository signing keys |
 | `E_REPOSITORY_CONFLICT` | Duplicate legacy ROS repositories or conflicting Signed-By settings |
-| `E_APT_LOCK` | Another APT/dpkg process is running; wait for it to finish |
+| `E_APT_LOCK` | Another APT, dpkg, or DNF process is running; wait for it to finish |
 | `E_DPKG_INTERRUPTED` | Resolve an interrupted operation with `sudo dpkg --configure -a` |
 | `E_DEPENDENCY` / `E_REMOVAL_REQUIRED` | Dependency conflicts, held packages, missing updates, or required removals |
-| `E_REPOSITORY` | Missing packages, HTTP errors, or missing Release files |
+| `E_REPOSITORY` | Missing packages, HTTP errors, missing Release files, or no DNF match |
 | `E_DISK` / `E_READ_ONLY` | Insufficient disk space or inodes, or a read-only filesystem |
 | `E_CHECKSUM` | SHA-256 mismatch for the repository configuration package |
 | `E_LOG` / `E_COMMAND` / `E_INTERRUPTED` | Log failure, unclassified command failure, or interruption |
 
 Exit codes: `0` for success, `1` for an operation failure, `2` for invalid arguments, `3` for an unsupported environment, `4` for a failed privilege precheck, `5` for missing or declined confirmation, and `129/130/143` for HUP/INT/TERM interruptions. APT updates stop even if only some repositories fail. A command failure is preserved even when `tee` succeeds in the output pipeline.
+
+On RHEL-family systems, `E_DEPENDENCY` also reports the exact packages that no enabled repository provides, so a missing EPEL or CodeReady Builder repository is visible before any ROS 2 package is installed.
 
 ## License
 
