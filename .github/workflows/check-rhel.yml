@@ -1,0 +1,97 @@
+name: Check one RHEL release
+
+on:
+  workflow_call:
+    inputs:
+      rhel:
+        required: true
+        type: string
+      source:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Shell and failure checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Validate the test configuration
+        env:
+          RHEL_VERSION: ${{ inputs.rhel }}
+          INSTALLER_SOURCE: ${{ inputs.source }}
+        run: |
+          case "$RHEL_VERSION" in 8|9|10) ;; *) exit 1 ;; esac
+          case "$INSTALLER_SOURCE" in repository|published) ;; *) exit 1 ;; esac
+      - name: Check the installer inside the target OS
+        env:
+          RHEL_VERSION: ${{ inputs.rhel }}
+          INSTALLER_SOURCE: ${{ inputs.source }}
+        run: |
+          mkdir _ci
+          docker run --rm --init --dns 1.1.1.1 --dns 8.8.8.8 \
+            -v "$PWD:/workspace:ro" -v "$PWD/_ci:/artifacts" -w /workspace \
+            -e RHEL_VERSION -e INSTALLER_SOURCE \
+            "rockylinux:$RHEL_VERSION" bash -euo pipefail -c '
+              dnf -y install "https://dl.fedoraproject.org/pub/epel/epel-release-latest-${RHEL_VERSION}.noarch.rpm" >/dev/null
+              env FORCE_DNF=1 crb enable >/dev/null
+              dnf -y install ca-certificates curl expect findutils jq diffutils >/dev/null
+              # ShellCheck ships as the ShellCheck package in EPEL for RHEL 9 and 10 only.
+              dnf -y install ShellCheck >/dev/null 2>&1 || true
+              if [[ "$INSTALLER_SOURCE" == published ]]; then
+                bash tests/fetch-installer.sh /tmp/installer-under-test.sh
+              else
+                cp install.sh /tmp/installer-under-test.sh
+              fi
+              if command -v shellcheck >/dev/null 2>&1; then
+                shellcheck --shell=sh /tmp/installer-under-test.sh
+                shellcheck --shell=sh setup-source.sh
+                shellcheck --shell=bash tests/*.sh .github/scripts/*.sh
+              else
+                echo "ShellCheck is unavailable on RHEL ${RHEL_VERSION}; skipping static checks."
+              fi
+              bash tests/release-deploy.sh
+              bash tests/release-assets.sh
+              bash tests/verify-download.sh
+              bash tests/environment.sh
+              bash tests/source-setup.sh
+              bash tests/run.sh /tmp/installer-under-test.sh
+              cp /tmp/installer-under-test.sh /artifacts/install.sh
+            '
+      - name: Preserve the exact tested installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: installer-rhel-${{ inputs.rhel }}-${{ inputs.source }}
+          path: _ci/install.sh
+          retention-days: 1
+          if-no-files-found: error
+
+  install:
+    name: Install ${{ matrix.variant }}
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [ros-base, desktop]
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: installer-rhel-${{ inputs.rhel }}-${{ inputs.source }}
+          path: installer
+      - name: Install the tested file in a clean RHEL container
+        env:
+          RHEL_VERSION: ${{ inputs.rhel }}
+          ROS_VARIANT: ${{ matrix.variant }}
+        run: |
+          docker run --rm --init --dns 1.1.1.1 --dns 8.8.8.8 -i \
+            -v "$PWD/installer/install.sh:/installer/install.sh:ro" \
+            "rockylinux:$RHEL_VERSION" sh -c \
+            'cat /installer/install.sh | sh -s -- --yes --variant "$1"' sh "$ROS_VARIANT"
