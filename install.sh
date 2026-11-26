@@ -37,6 +37,11 @@ USE_SUDO=0
 WORK_DIR=
 LOG_FILE=
 BOOTSTRAP_VERSION=1.3.0
+# Repository configuration package shipped by ros-infrastructure/ros-apt-source.
+BOOTSTRAP_SHA256_UBUNTU_JAMMY=110b9a462d55252decb8b7c816f61c2ba0d9890ce5fb93ac504e97cae5860d76
+BOOTSTRAP_SHA256_UBUNTU_NOBLE=f31d84adf5054c7d60ded0e82c0f776a77ea33af53d08f40b9ad7c94cca55296
+BOOTSTRAP_SHA256_UBUNTU_RESOLUTE=e70bc980395f4a3b366b9c5e7f8f9b4d63a4064fb115f6ff3bc52f7faa02ef69
+BOOTSTRAP_SHA256_RHEL=8b21cf0b65cdc29d6079ca231456e976eafeb46f7d9ed6e19684d7c4fc6d49d8
 
 say() { printf '[%s] %s\n' "$PROGRAM" "$*"; }
 
@@ -50,7 +55,7 @@ die() {
 
 usage() {
     cat <<'USAGE'
-ROS 2 installer — Ubuntu LTS (amd64 / arm64)
+ROS 2 installer — Ubuntu LTS and RHEL 8/9/10 family (amd64 / arm64)
 This is an UNOFFICIAL installer, not an official ROS 2 installer.
 Provided AS IS, WITHOUT WARRANTY OF ANY KIND.
 
@@ -76,6 +81,9 @@ Example on Ubuntu 24.04:
   curl -fsSL https://get-ros2.com/install.sh | GET_ROS2_DISTRO=jazzy GET_ROS2_VARIANT=ros-base sh
 
 Supported: Ubuntu 22.04 → Humble / 24.04 → Jazzy / 26.04 → Lyrical
+           RHEL 8 / Rocky Linux 8 / AlmaLinux 8 → Humble
+           RHEL 9 / Rocky Linux 9 / AlmaLinux 9 → Jazzy
+           RHEL 10 / Rocky Linux 10 / AlmaLinux 10 → Lyrical
 USAGE
 }
 
@@ -119,27 +127,41 @@ detect_platform() {
     esac
     [ -r /etc/os-release ] || die E_OS 'Cannot detect the Linux distribution because /etc/os-release is missing or unreadable.' 3
     # os-release is a system-owned shell-compatible file, not a remote input.
-    ID='' VERSION_ID='' VERSION_CODENAME='' UBUNTU_CODENAME='' PRETTY_NAME=''
+    ID='' ID_LIKE='' VERSION_ID='' VERSION_CODENAME='' UBUNTU_CODENAME='' PRETTY_NAME='' PLATFORM_ID=''
     # shellcheck disable=SC1091
     . /etc/os-release
-    [ "$ID" = ubuntu ] || die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. This installer uses official Ubuntu LTS deb packages and does not support Debian, RHEL-based distributions, or Ubuntu derivatives. Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3
+    case "$ID" in
+        ubuntu) detect_ubuntu; return 0 ;;
+        debian)
+            die E_OS "Unsupported distribution: ${PRETTY_NAME:-Debian}. The official ROS 2 deb repository publishes Debian as a source build target only, without ros-<distro> binary packages. Official instructions: https://docs.ros.org/en/rolling/Installation/Alternatives/Ubuntu-Development-Setup.html" 3 ;;
+        fedora)
+            die E_OS "Unsupported distribution: ${PRETTY_NAME:-Fedora}. The official ROS 2 RPM repository publishes Fedora as a source build target only, without ros-<distro> binary packages. Official instructions: https://docs.ros.org/en/rolling/Installation/RHEL-Install-RPMs.html" 3 ;;
+    esac
+    case " $ID $ID_LIKE " in
+        *' rhel '*|*' centos '*) detect_rhel; return 0 ;;
+    esac
+    die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. This installer supports Ubuntu LTS and the RHEL 8, 9, and 10 family (including Rocky Linux and AlmaLinux). Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3
+}
+
+detect_ubuntu() {
+    PKG_MGR=apt
     case "$VERSION_ID" in
         22.04)
             EXPECTED_DISTRO=humble; CODENAME=jammy
-            BOOTSTRAP_SHA256=110b9a462d55252decb8b7c816f61c2ba0d9890ce5fb93ac504e97cae5860d76 ;;
+            BOOTSTRAP_SHA256=$BOOTSTRAP_SHA256_UBUNTU_JAMMY ;;
         24.04)
             EXPECTED_DISTRO=jazzy; CODENAME=noble
-            BOOTSTRAP_SHA256=f31d84adf5054c7d60ded0e82c0f776a77ea33af53d08f40b9ad7c94cca55296 ;;
+            BOOTSTRAP_SHA256=$BOOTSTRAP_SHA256_UBUNTU_NOBLE ;;
         26.04)
             EXPECTED_DISTRO=lyrical; CODENAME=resolute
-            BOOTSTRAP_SHA256=e70bc980395f4a3b366b9c5e7f8f9b4d63a4064fb115f6ff3bc52f7faa02ef69 ;;
+            BOOTSTRAP_SHA256=$BOOTSTRAP_SHA256_UBUNTU_RESOLUTE ;;
         20.04) die E_OS 'ROS 2 Foxy for Ubuntu 20.04 has reached end of life. Upgrade to a supported Ubuntu LTS release before running this installer.' 3 ;;
         *) die E_OS "Ubuntu $VERSION_ID is not supported. Use Ubuntu 22.04, 24.04, or 26.04." 3 ;;
     esac
     RELEASE_CODENAME=${UBUNTU_CODENAME:-${VERSION_CODENAME:-}}
     [ -z "$RELEASE_CODENAME" ] || [ "$RELEASE_CODENAME" = "$CODENAME" ] ||
         die E_OS "The OS version and codename do not match: $VERSION_ID / $RELEASE_CODENAME. Check the state of your OS upgrade." 3
-    if [ -z "$DISTRO" ]; then DISTRO=$EXPECTED_DISTRO; fi
+    [ -z "$DISTRO" ] && DISTRO=$EXPECTED_DISTRO
     [ "$DISTRO" = "$EXPECTED_DISTRO" ] ||
         die E_DISTRO "Use --distro $EXPECTED_DISTRO or GET_ROS2_DISTRO=$EXPECTED_DISTRO on Ubuntu $VERSION_ID. The $DISTRO packages are not built for this OS release." 3
     command -v apt-get >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'apt-get was not found. Run this installer in a standard Ubuntu environment.' 3
@@ -149,7 +171,45 @@ detect_platform() {
         amd64|arm64) ;;
         *) die E_ARCH "Unsupported CPU architecture: $ARCH. A 64-bit Ubuntu installation (amd64 or arm64) is required." 3 ;;
     esac
-    say "Detected: Ubuntu $VERSION_ID ($CODENAME) / $ARCH → ROS 2 $DISTRO ($VARIANT)"
+    report_platform "Ubuntu $VERSION_ID ($CODENAME)"
+}
+
+detect_rhel() {
+    PKG_MGR=dnf
+    case "$PLATFORM_ID" in
+        platform:el8) RHEL_MAJOR=8 ;;
+        platform:el9) RHEL_MAJOR=9 ;;
+        platform:el10) RHEL_MAJOR=10 ;;
+        *)
+            case "$VERSION_ID" in
+                8|8.*) RHEL_MAJOR=8 ;;
+                9|9.*) RHEL_MAJOR=9 ;;
+                10|10.*) RHEL_MAJOR=10 ;;
+                *) die E_OS "RHEL ${VERSION_ID:-unknown} is not supported. Use RHEL, Rocky Linux, or AlmaLinux 8, 9, or 10. Official instructions: https://docs.ros.org/en/rolling/Installation/RHEL-Install-RPMs.html" 3 ;;
+            esac ;;
+    esac
+    case "$RHEL_MAJOR" in
+        8) EXPECTED_DISTRO=humble ;;
+        9) EXPECTED_DISTRO=jazzy ;;
+        10) EXPECTED_DISTRO=lyrical ;;
+    esac
+    BOOTSTRAP_SHA256=$BOOTSTRAP_SHA256_RHEL
+    [ -z "$DISTRO" ] && DISTRO=$EXPECTED_DISTRO
+    [ "$DISTRO" = "$EXPECTED_DISTRO" ] ||
+        die E_DISTRO "Use --distro $EXPECTED_DISTRO or GET_ROS2_DISTRO=$EXPECTED_DISTRO on RHEL $RHEL_MAJOR. The $DISTRO packages are not built for this OS release." 3
+    command -v dnf >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'dnf was not found. Run this installer in a standard RHEL-family environment.' 3
+    command -v rpm >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'rpm was not found. Run this installer in a standard RHEL-family environment.' 3
+    ARCH=$(uname -m) || die E_DETECTION 'Unable to detect the package architecture.' 3
+    case "$ARCH" in
+        x86_64|aarch64) ;;
+        *) die E_ARCH "Unsupported CPU architecture: $ARCH. A 64-bit RHEL installation (x86_64 or aarch64) is required." 3 ;;
+    esac
+    report_platform "${PRETTY_NAME:-RHEL $RHEL_MAJOR}"
+}
+
+report_platform() {
+    if [ -z "$DISTRO" ]; then DISTRO=$EXPECTED_DISTRO; fi
+    say "Detected: $1 / $ARCH → ROS 2 $DISTRO ($VARIANT)"
     if [ -n "${ROS_DISTRO:-}" ] && [ "$ROS_DISTRO" != "$DISTRO" ]; then
         say "Note: ROS $ROS_DISTRO is already loaded in this shell. After installation, open a new shell and load $DISTRO."
     fi
@@ -232,27 +292,27 @@ diagnose_failure() {
     elif matches 'certificate verification failed|certificate verify failed|certificate[[:space:]:].*(not trusted|issuer|expired|not yet valid|problem)|SSL (certificate|peer)|(^|[[:space:]:])TLS([[:space:]:]|v[0-9]).*(error|failed|handshake)|Could not handshake|curl: \((35|60|77)\)'; then
         FAILURE_CODE=E_TLS
         FAILURE_HINT='Unable to verify a TLS certificate. Check the system clock, ca-certificates, and any corporate proxy CA configuration. Do not disable certificate verification.'
-    elif matches 'NO_PUBKEY|EXPKEYSIG|BADSIG|signatures couldn.t be verified|not signed|OpenPGP signature verification failed'; then
+    elif matches 'NO_PUBKEY|EXPKEYSIG|BADSIG|signatures couldn.t be verified|not signed|OpenPGP signature verification failed|GPG check FAILED|not signed by a trusted key'; then
         FAILURE_CODE=E_SIGNATURE
-        FAILURE_HINT='Unable to verify an APT repository signature. Check the repository named in the error and the signing key expiration date. For legacy ROS configuration, see the official migration instructions: https://github.com/ros-infrastructure/ros-apt-source'
+        FAILURE_HINT='Unable to verify a package repository signature. Check the repository named in the error and the signing key expiration date. For legacy ROS configuration, see the official migration instructions: https://github.com/ros-infrastructure/ros-apt-source'
     elif matches 'Conflicting values set for option Signed-By'; then
         FAILURE_CODE=E_REPOSITORY_CONFLICT
         FAILURE_HINT='The same APT repository has conflicting signing key settings. Check /etc/apt/sources.list and /etc/apt/sources.list.d/ for legacy or duplicate ROS entries. This installer does not automatically delete existing configuration.'
-    elif matches 'Could not get lock|Unable to acquire.*lock|is another process using it|Waiting for cache lock'; then
+    elif matches 'Could not get lock|Unable to acquire.*lock|is another process using it|Waiting for cache lock|Waiting for process with PID|Waiting for .*lock|Dnf is exiting'; then
         FAILURE_CODE=E_APT_LOCK
-        FAILURE_HINT='Another APT, dpkg, or automatic update process is running. Wait for it to finish and try again. Do not delete lock files.'
+        FAILURE_HINT='Another APT, dpkg, dnf, or automatic update process is running. Wait for it to finish and try again. Do not delete lock files.'
     elif matches 'dpkg was interrupted'; then
         FAILURE_CODE=E_DPKG_INTERRUPTED
         FAILURE_HINT='A previous package operation was interrupted. Run sudo dpkg --configure -a and retry after it completes.'
-    elif matches 'unmet dependencies|held broken packages|pkgProblemResolver|Unable to correct problems|Broken packages'; then
+    elif matches 'unmet dependencies|held broken packages|pkgProblemResolver|Unable to correct problems|Broken packages|Failed to resolve the transaction|nothing provides|conflicting requests'; then
         FAILURE_CODE=E_DEPENDENCY
-        FAILURE_HINT='Unable to resolve package dependencies. Check apt-mark showhold and the APT updates/security suites. On Ubuntu 24.04, also check noble-updates and noble-backports. Preview a repair with sudo apt-get -s --fix-broken install.'
+        FAILURE_HINT='Unable to resolve package dependencies. Check apt-mark showhold and the APT updates/security suites. On Ubuntu 24.04, also check noble-updates and noble-backports. On RHEL, enable EPEL and CodeReady Builder and run sudo dnf update. Preview a repair with sudo apt-get -s --fix-broken install or sudo dnf -y distro-sync.'
     elif matches 'Packages need to be removed but remove is disabled'; then
         FAILURE_CODE=E_REMOVAL_REQUIRED
         FAILURE_HINT='Installation stopped because it would remove existing packages. Preview the changes with sudo apt-get -s install ros-'"$DISTRO"'-'"$VARIANT"' and resolve missing OS updates or dependency problems.'
-    elif matches 'Unable to locate package|has no installation candidate|does not have a Release file|no longer has a Release file|(^|[[:space:]])404([[:space:]]|$)|curl: \(22\)'; then
+    elif matches 'Unable to locate package|has no installation candidate|does not have a Release file|no longer has a Release file|Unable to find a match|No match for argument|(^|[[:space:]])404([[:space:]]|$)|curl: \(22\)'; then
         FAILURE_CODE=E_REPOSITORY
-        FAILURE_HINT='A package or repository is unavailable. Check the OS/ROS combination, APT sources, and HTTP status. For HTTP 403 or 429, also check proxy or server access limits.'
+        FAILURE_HINT='A package or repository is unavailable. Check the OS/ROS combination, APT sources, DNF repositories, and HTTP status. On RHEL, EPEL and CodeReady Builder must be enabled. For HTTP 403 or 429, also check proxy or server access limits.'
     elif matches 'Connection failed|Failed to fetch|Failed to connect|Could not connect|Connection timed out|Connection refused|Network is unreachable|curl: \((5|7|18|28|52|55|56)\)'; then
         FAILURE_CODE=E_NETWORK
         FAILURE_HINT='The download failed. Check your internet connection, firewall, and proxy settings, then try again.'
@@ -321,7 +381,26 @@ apt_install() {
         -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install "$@"
 }
 
+dnf_install() {
+    INSTALL_STEP=$1
+    shift
+    run_root "$INSTALL_STEP" dnf -y install "$@"
+}
+
+# RHEL 8/9/10 need EPEL for dependencies and CodeReady Builder (CRB, named
+# PowerTools on 8) for development libraries. Both are documented prerequisites.
+enable_rhel_repositories() {
+    dnf_install 'Install prerequisite packages' dnf-plugins-core
+    run_root 'Enable the EPEL repository' dnf -y install \
+        "https://dl.fedoraproject.org/pub/epel/epel-release-latest-${RHEL_MAJOR}.noarch.rpm"
+    run_root 'Enable the CodeReady Builder repository' env FORCE_DNF=1 crb enable
+}
+
 setup_repository() {
+    if [ "$PKG_MGR" = dnf ]; then
+        setup_repository_rhel
+        return 0
+    fi
     if [ "$DRY_RUN" -eq 0 ] &&
         [ "$(dpkg-query -W -f='${db:Status-Status}' ros2-apt-source 2>/dev/null)" = installed ]; then
         say 'Using the installed ros2-apt-source package.'
@@ -339,7 +418,58 @@ setup_repository() {
     run_root 'Configure the ROS 2 APT repository and signing keys' dpkg --install "$BOOTSTRAP_FILE"
 }
 
+setup_repository_rhel() {
+    if [ "$DRY_RUN" -eq 0 ] && rpm -q ros2-release >/dev/null 2>&1; then
+        say 'Using the installed ros2-release package.'
+        return 0
+    fi
+    BOOTSTRAP_URL=https://github.com/ros-infrastructure/ros-apt-source/releases/download/$BOOTSTRAP_VERSION/ros2-release-$BOOTSTRAP_VERSION-1.el.noarch.rpm
+    BOOTSTRAP_FILE=${WORK_DIR:-/tmp/get-ros2.DRY-RUN}/ros2-release.rpm
+    run 'Download the official repository configuration package' curl --fail --silent --show-error --location \
+        --proto '=https' --proto-redir '=https' --tlsv1.2 --retry 3 \
+        --connect-timeout 15 --max-time 180 --output "$BOOTSTRAP_FILE" "$BOOTSTRAP_URL"
+    if [ "$DRY_RUN" -eq 0 ]; then
+        printf '%s  %s\n' "$BOOTSTRAP_SHA256" "$BOOTSTRAP_FILE" > "$WORK_DIR/bootstrap.sha256" || die E_LOG 'Unable to create the checksum file.'
+    fi
+    run 'Verify the SHA-256 checksum' sha256sum --check "${WORK_DIR:-/tmp/get-ros2.DRY-RUN}/bootstrap.sha256"
+    run_root 'Configure the ROS 2 DNF repository and signing keys' dnf -y install "$BOOTSTRAP_FILE"
+}
+
+# The official RHEL procedure warns that a partially updated system can fail to
+# satisfy ROS 2 dependencies, so refresh the indexes before installing ROS 2.
+refresh_rhel_indexes() {
+    run_root 'Refresh package indexes' dnf -y makecache
+    # Report missing dependencies before installing ROS 2, because dnf resolves
+    # them one at a time and the first failure is hard to interpret.
+    set -- "python3-lark-parser" "python3-osrf-pycommon" "python3-typing-extensions" "python3-yaml"
+    if [ "$WITH_DEV_TOOLS" -eq 1 ]; then
+        set -- "$@" cmake gcc-c++ git make patch python3-colcon-common-extensions \
+            python3-rosdep python3-setuptools python3-vcstool wget
+    fi
+    MISSING=''
+    for PACKAGE in "$@"; do
+        [ "$DRY_RUN" -eq 0 ] || break
+        if [ -z "$(dnf -y -q repoquery --whatprovides "$PACKAGE" 2>/dev/null)" ]; then
+            MISSING="$MISSING $PACKAGE"
+        fi
+    done
+    [ -z "$MISSING" ] || die E_DEPENDENCY "ROS 2 $DISTRO needs packages that no enabled repository provides:$MISSING. Enable the repositories that provide them (EPEL and CodeReady Builder are required) and try again. See https://docs.ros.org/en/rolling/Installation/RHEL-Install-RPMs.html"
+}
+
+verify_ros() {
+    # The child sh expands $1 after receiving the setup path as an argument.
+    # shellcheck disable=SC2016
+    run 'Verify the ROS 2 command' env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+        HOME="${HOME:-/tmp}" LANG=en_US.UTF-8 sh -c \
+        'test -r "$1" || { echo "ROS setup file is missing: $1" >&2; exit 1; }; . "$1"; command -v ros2 && ros2 --help' \
+        sh "/opt/ros/$DISTRO/setup.sh"
+}
+
 install_ros() {
+    if [ "$PKG_MGR" = dnf ]; then
+        install_ros_rhel
+        return 0
+    fi
     apt_update 'Update Ubuntu package indexes'
     apt_install 'Install prerequisite packages' ca-certificates curl locales software-properties-common
     run_root 'Generate the UTF-8 locale' locale-gen en_US.UTF-8
@@ -357,12 +487,21 @@ install_ros() {
     set -- "ros-$DISTRO-$VARIANT"
     if [ "$WITH_DEV_TOOLS" -eq 1 ]; then set -- "$@" ros-dev-tools; fi
     apt_install "Install ROS 2 $DISTRO" "$@"
-    # The child sh expands $1 after receiving the setup path as an argument.
-    # shellcheck disable=SC2016
-    run 'Verify the ROS 2 command' env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
-        HOME="${HOME:-/tmp}" LANG=en_US.UTF-8 sh -c \
-        'test -r "$1" || { echo "ROS setup file is missing: $1" >&2; exit 1; }; . "$1"; command -v ros2 && ros2 --help' \
-        sh "/opt/ros/$DISTRO/setup.sh"
+    verify_ros
+}
+
+install_ros_rhel() {
+    run_root 'Install prerequisite packages' dnf -y install curl langpacks-en glibc-langpack-en
+    # Only this process uses this locale; preserve the user's system-wide locale.
+    LANG=en_US.UTF-8
+    export LANG
+    enable_rhel_repositories
+    setup_repository
+    refresh_rhel_indexes
+    set -- "ros-$DISTRO-$VARIANT"
+    if [ "$WITH_DEV_TOOLS" -eq 1 ]; then set -- "$@" ros-dev-tools; fi
+    dnf_install "Install ROS 2 $DISTRO" "$@"
+    verify_ros
 }
 
 main() {
