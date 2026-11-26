@@ -88,7 +88,15 @@ contains() { grep -Fq -- "$2" "$root/$1" || { cat "$root/$1" >&2; echo "Missing:
 absent() { if grep -Fq -- "$2" "$root/$1"; then cat "$root/$1" >&2; exit 1; fi; }
 count=0
 pass() { count=$((count+1)); printf 'ok %s - %s\n' "$count" "$*"; }
-for shell in /bin/dash /bin/bash; do
+# Expected hints come from the script under test, so the shared failure fixtures
+# stay valid for every installer even when their wording differs.
+hints=$(awk -F"'" '/FAILURE_CODE=/{code=$0; sub(/^.*FAILURE_CODE=/,"",code)}
+    /FAILURE_HINT=/{printf "%s\t%s\n", code, $2}' "$installer")
+hint_for() { printf '%s\n' "$hints" | awk -F'\t' -v code="$1" '$1 == code { print $2; exit }'; }
+# /bin/dash is absent from RHEL-family images, so test it only when installed.
+shells=(/bin/bash)
+[[ -x /bin/dash ]] && shells=(/bin/dash /bin/bash)
+for shell in "${shells[@]}"; do
     for spec in '22.04 jammy humble' '24.04 noble jazzy' '26.04 resolute lyrical' '26.04 resolute rolling'; do
         read -r version codename distro <<< "$spec"
         for arch in amd64 arm64; do
@@ -235,13 +243,12 @@ sed '$d' "$root/setup.sh" > "$root/truncated.sh"
 run 2 sh "$root/truncated.sh" --yes
 [[ ! -s $root/calls ]]
 pass 'truncated script cannot execute'
-while IFS=$'\t' read -r code raw hint; do
+while IFS=$'\t' read -r code raw _; do
     [[ -n $code && $code != \#* ]] || continue
     reset 'FAIL_TOOL=apt-get' 'FAIL_MATCH=update'
     printf 'FAIL_TEXT=%q\n' "$raw" >> "$root/config"
-    if [[ $code == E_REMOVAL_REQUIRED ]]; then
-        hint='Setup stopped because it would remove existing packages. Review the APT output, held packages, and Ubuntu updates before retrying.'
-    fi
+    hint=$(hint_for "$code")
+    [[ -n $hint ]] || { echo "No diagnostic hint for $code in the script under test" >&2; exit 1; }
     run 1 sh "$root/setup.sh" --yes
     expected="[get-ros2-source] ERROR $code: Update Ubuntu package indexes failed (exit code: 28). $hint"
     grep -Fxq -- "$expected" "$root/stderr" || { cat "$root/stderr" >&2; exit 1; }
@@ -250,5 +257,5 @@ while IFS=$'\t' read -r code raw hint; do
     grep -Fxq -- "$raw" "$log"
     [[ $(stat -c %a "$log") == 600 ]]
     pass "exact diagnostic and preserved log: $code"
-done < "$directory/fixtures/errors.tsv"
+done < "$directory/fixtures/source-errors.tsv"
 printf 'Passed %s source setup regression cases\n' "$count"

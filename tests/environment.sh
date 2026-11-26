@@ -55,7 +55,10 @@ selected() {
         contains stdout "rosdep update --rosdistro $distro"
     fi
 }
-for shell in /bin/dash /bin/bash; do
+# /bin/dash is absent from RHEL-family images, so test it only when installed.
+shells=(/bin/bash)
+[[ -x /bin/dash ]] && shells=(/bin/dash /bin/bash)
+for shell in "${shells[@]}"; do
     for script in install.sh setup-source.sh; do
         set_os 26.04 resolute
         TEST_ENV_ARCH=amd64

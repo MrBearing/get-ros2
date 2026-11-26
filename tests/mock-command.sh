@@ -15,7 +15,11 @@ if [[ "$name" == "$MOCK_FAIL" && "$*" == *"$MOCK_CONTAINS"* ]]; then
     exit 28
 fi
 case "$name" in
-    uname) echo "$MOCK_KERNEL" ;;
+    uname)
+        case " $* " in
+            *' -m '*) echo "$MOCK_ARCH_RHEL" ;;
+            *) echo "$MOCK_KERNEL" ;;
+        esac ;;
     id) echo "$MOCK_UID" ;;
     sudo)
         if [[ "$MOCK_SUDO_DENIED" == 1 ]]; then echo 'sudo: a password is required' >&2; exit 1; fi
@@ -37,6 +41,34 @@ case "$name" in
         if [[ " $* " == *' update '* ]]; then [[ "$*" == *APT::Update::Error-Mode=any* ]]; fi
         if [[ " $* " == *' install '* ]]; then [[ " $* " == *' --no-remove '* ]]; fi
         echo 'mock apt completed' ;;
+    dnf)
+        # DEBIAN_FRONTEND is APT-specific; install.sh only exports LC_ALL=C
+        # globally, so require that alone for DNF.
+        [[ "${LC_ALL:-}" == C ]]
+        [[ -z $(cat) ]] || { echo 'DNF consumed installer input' >&2; exit 97; }
+        if [[ " $* " == *' install '* ]]; then [[ " $* " == *' -y '* ]]; fi
+        if [[ " $* " == *' repoquery '* ]]; then
+            # Emulate 'dnf repoquery --whatprovides NAME': print the configured
+            # providers for the requested package and nothing for the rest.
+            requested=''
+            for argument in "$@"; do
+                case "$argument" in
+                    -y|-q|--whatprovides|repoquery) continue ;;
+                esac
+                requested=$argument
+            done
+            if [[ -n "$requested" && "$MOCK_PROVIDES" == *"|${requested}|"* ]]; then
+                printf '%s-0:1.0.0-1.el%s.noarch\n' "$requested" "$MOCK_RHEL_MAJOR"
+            fi
+            exit 0
+        fi
+        echo 'mock dnf completed' ;;
+    rpm)
+        if [[ " $* " == *' -q '* ]]; then
+            [[ "$MOCK_EXISTING_RELEASE" == 1 ]] || exit 1
+            echo 'ros2-release-1.3.0-1.el.noarch'
+        fi ;;
+    crb) echo 'mock crb enabled' ;;
     ros2)
         [[ "$*" == --help && -z "${ROS_DISTRO:-}" ]]
         echo 'usage: ros2' ;;

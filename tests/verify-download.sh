@@ -75,7 +75,10 @@ for source in pages release site source-pages source-release; do
     fi
     if [[ $source == pages ]]; then cp "$sandbox/verify.sh" "$sandbox/pages.sh"; fi
     [[ -s "$sandbox/verify.sh" ]]
-    for shell in /bin/dash /bin/bash; do
+    # /bin/dash is absent from RHEL-family images, so test it only when installed.
+    shells=(/bin/bash)
+    [[ -x /bin/dash ]] && shells=(/bin/dash /bin/bash)
+    for shell in "${shells[@]}"; do
         for scenario in valid altered_installer truncated_installer mismatched_checksum invalid_checksum empty_checksum installer_download_failure checksum_download_failure directory_failure; do
             : > "$TEST_EXECUTED"
             status=0
