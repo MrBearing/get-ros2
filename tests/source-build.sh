@@ -23,6 +23,9 @@ case "${ID:?Unsupported container image:} $VERSION_ID:${SOURCE_BUILD_DISTRO:-}" 
     debian\ 12:|debian\ 12:jazzy) distro=jazzy ;;
     debian\ 13:) distro=rolling ;;
     debian\ 13:lyrical|debian\ 13:rolling) distro=$SOURCE_BUILD_DISTRO ;;
+    fedora\ 43:|fedora\ 43:lyrical) distro=lyrical ;;
+    fedora\ 44:) distro=rolling ;;
+    fedora\ 44:lyrical|fedora\ 44:rolling) distro=$SOURCE_BUILD_DISTRO ;;
     *) echo 'Unsupported OS/source distribution combination.' >&2; exit 2 ;;
 esac
 setup_args=(--yes --distro "$distro")
@@ -34,8 +37,14 @@ esac
 if [[ $phase != build ]]; then
     cp "$setup_script" /tmp/source-setup-under-test.sh
     setup_script=/tmp/source-setup-under-test.sh
-    apt-get -o APT::Update::Error-Mode=any update
-    apt-get install -y --no-install-recommends sudo ca-certificates time
+    if [[ $ID == fedora ]]; then
+        # The setup script installs the ROS 2 toolchain; only these test helpers are extra.
+        # util-linux provides runuser, and time reports the build measurements.
+        dnf -y install sudo time util-linux
+    else
+        apt-get -o APT::Update::Error-Mode=any update
+        apt-get install -y --no-install-recommends sudo ca-certificates time
+    fi
     if ! id builder >/dev/null 2>&1; then useradd --create-home --shell /bin/bash builder; fi
     printf 'builder ALL=(ALL) NOPASSWD:ALL\n' > /etc/sudoers.d/source-build-test
     chmod 440 /etc/sudoers.d/source-build-test

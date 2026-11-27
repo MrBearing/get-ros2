@@ -242,6 +242,13 @@ run 3 /bin/sh "$root/install.sh" --yes --distro lyrical
 contains stderr 'ERROR E_OS:'
 read_only
 pass 'Debian trixie is not a binary target'
+reset
+set_os 44 44 fedora
+run 3 /bin/sh "$root/install.sh" --yes --distro lyrical
+contains stderr 'ERROR E_OS:'
+contains stderr 'publishes Fedora as a source build target only'
+read_only
+pass 'Fedora has no binary packages even for a source-only distribution'
 
 for command in dnf rpm; do
     reset

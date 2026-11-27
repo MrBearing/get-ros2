@@ -71,7 +71,7 @@ case "$ID" in
             26.04) distro=lyrical ;;
             *) echo "Run this suite on a supported Ubuntu release" >&2; exit 1 ;;
         esac
-        step=$(sed -n "s/^    apt_update '\\([^']*\\)'.*/\\1/p" "$installer" | sed -n 1p)
+        step=$(sed -n "s/^ *apt_update '\([^']*\)'.*/\1/p" "$installer" | sed -n 1p)
         [[ -n $step ]] || { echo 'No apt_update step found in the installer under test' >&2; exit 1; }
         tool_call='APT::Update::Error-Mode=any'
         ;;
@@ -81,7 +81,7 @@ case "$ID" in
             trixie) distro=lyrical ;;
             *) echo "Run this suite on Debian 12 (bookworm) or Debian 13 (trixie)" >&2; exit 1 ;;
         esac
-        step=$(sed -n "s/^    apt_update '\\([^']*\\)'.*/\\1/p" "$installer" | sed -n 1p)
+        step=$(sed -n "s/^ *apt_update '\([^']*\)'.*/\1/p" "$installer" | sed -n 1p)
         [[ -n $step ]] || { echo 'No apt_update step found in the installer under test' >&2; exit 1; }
         tool_call='APT::Update::Error-Mode=any'
         ;;

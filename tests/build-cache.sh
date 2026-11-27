@@ -3,13 +3,17 @@
 source_cache_validate() {
     case ${SOURCE_BUILD_CACHE:-off} in on|off) ;; *) echo 'SOURCE_BUILD_CACHE must be on or off.' >&2; return 2 ;; esac
 }
+source_cache_os() {
+    # shellcheck disable=SC1091
+    printf '%s' "$(. /etc/os-release && printf '%s' "${ID:-unknown}")"
+}
 source_cache_install() {
-    # Signed Ubuntu packages supply ccache; pin and verify the portable Rust wrapper.
-    apt-get install -y --no-install-recommends ccache
+    # Signed distribution packages supply ccache; pin and verify the portable Rust wrapper.
+    if [[ $(source_cache_os) == fedora ]]; then dnf -y install ccache; else apt-get install -y --no-install-recommends ccache; fi
     local target checksum temporary
-    case $(dpkg --print-architecture) in
-        amd64) target=x86_64-unknown-linux-musl; checksum=45f1447fbe231e3037bde351ef70677dd212216c8d62ae7ca409fecc4d6acc89 ;;
-        arm64) target=aarch64-unknown-linux-musl; checksum=2b3284d5da3b46a47dc4229e75bb7b88ac4aa99c8d754fb7d2f84997e5a4354a ;;
+    case $(dpkg --print-architecture 2>/dev/null || uname -m) in
+        amd64|x86_64) target=x86_64-unknown-linux-musl; checksum=45f1447fbe231e3037bde351ef70677dd212216c8d62ae7ca409fecc4d6acc89 ;;
+        arm64|aarch64) target=aarch64-unknown-linux-musl; checksum=2b3284d5da3b46a47dc4229e75bb7b88ac4aa99c8d754fb7d2f84997e5a4354a ;;
         *) echo 'Compiler caching supports only amd64 and arm64.' >&2; return 2 ;;
     esac
     temporary=$(mktemp -d)
@@ -23,9 +27,11 @@ source_cache_install() {
 source_cache_context() {
     local tool binary namespace source_digest
     local PATH=${PATH//\/usr\/lib\/ccache:/}
+    local PATH=${PATH//\/usr\/lib64\/ccache:}
     {
         printf 'compiler-cache-format=v1\ncmake=Release,BUILD_TESTING=OFF\ncargo-incremental=0\n'
-        dpkg-query -W -f='${binary:Package}=${Version}\n' | LC_ALL=C sort
+        # Package lists must be complete and sorted, per the cache-context rules.
+        if [[ $(source_cache_os) == fedora ]]; then rpm -qa | LC_ALL=C sort; else dpkg-query -W -f='${binary:Package}=${Version}\n' | LC_ALL=C sort; fi
         for tool in cc c++ cmake ccache sccache rustc cargo; do
             if binary=$(command -v "$tool"); then
                 sha256sum "$(readlink -f "$binary")"
@@ -56,7 +62,7 @@ source_cache_enable() {
     export SCCACHE_IDLE_TIMEOUT=0 SCCACHE_IGNORE_SERVER_IO_ERROR=1
     export CARGO_HOME=$root/downloads RUSTC_WRAPPER=/usr/local/bin/sccache
     # PATH wrappers also cover nested CMake/Make projects that do not inherit launchers.
-    export PATH="/usr/lib/ccache:$PATH"
+    if [[ -d /usr/lib64/ccache ]]; then export PATH="/usr/lib64/ccache:$PATH"; else export PATH="/usr/lib/ccache:$PATH"; fi
     ccache --zero-stats
     sccache --start-server
     sccache --zero-stats

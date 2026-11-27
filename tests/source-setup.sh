@@ -20,11 +20,22 @@ if [[ $name == "$FAIL_TOOL" && $* == *"$FAIL_MATCH"* ]]; then
     exit 28
 fi
 case "$name" in
-    uname) echo "$KERNEL" ;;
+    uname)
+        if [[ $1 == -m ]]; then
+            case $ARCH in amd64) echo x86_64 ;; arm64) echo aarch64 ;; *) echo "$ARCH" ;; esac
+        else
+            echo "$KERNEL"
+        fi ;;
     dpkg) if [[ $* == --print-architecture ]]; then echo "$ARCH"; fi ;;
     dpkg-query)
         [[ $EXISTING_APT == 1 ]] || exit 1
         if [[ $* == *'${Version}'* ]]; then echo "$APT_VERSION"; else echo installed; fi ;;
+    rpm)
+        [[ $* == '-q ros2-release' ]] || exit 1
+        [[ $EXISTING_RPM == 1 ]] || exit 1 ;;
+    dnf)
+        [[ $LC_ALL == C && $DEBIAN_FRONTEND == noninteractive ]]
+        [[ -z $(cat) ]] ;;
     id)
         if [[ $1 == -un ]]; then echo developer
         elif [[ $# == 2 ]]; then echo 1000
@@ -51,12 +62,13 @@ case "$name" in
 esac
 MOCK
 chmod +x "$root/bin/mock"
-for tool in uname dpkg dpkg-query id getent runuser sudo curl apt-get rosdep cc c++ cmake git vcs colcon locale-gen add-apt-repository; do ln -s mock "$root/bin/$tool"; done
+for tool in uname dpkg dpkg-query rpm dnf id getent runuser sudo curl apt-get rosdep cc c++ cmake git vcs colcon locale-gen add-apt-repository; do ln -s mock "$root/bin/$tool"; done
 export PATH="$root/bin:$PATH"
 sha=$(printf 'test repository package\n' | sha256sum); sha=${sha%% *}
 sed -E -e "s|/etc/os-release|$root/os-release|g" \
     -e "s|/etc/ros/rosdep/sources.list.d/20-default.list|$root/rosdep-default.list|g" \
     -e "s|/etc/apt/sources.list.d/ros2.sources|$root/ros2.sources|g" \
+    -e "s|/etc/yum.repos.d/ros2.repo|$root/ros2.repo|g" \
     -e "s|/etc/locale.gen|$root/locale.gen|g" \
     -e "s|/tmp/get-ros2-source\.|$root/run.|g" \
     -e "s/(BOOTSTRAP_SHA256[A-Z_]*)=[a-f0-9]{64}/\\1=$sha/g" "$installer" > "$root/setup.sh"
@@ -66,6 +78,7 @@ KERNEL=Linux
 ARCH=amd64
 USER_ID=1000
 EXISTING_APT=0
+EXISTING_RPM=0
 APT_VERSION=1.3.0~resolute
 FAIL_TOOL=''
 FAIL_MATCH=''
@@ -74,6 +87,16 @@ CONFIG
     printf '%s\n' "$@" >> "$root/config"
     printf 'ID=ubuntu\nVERSION_ID=26.04\nVERSION_CODENAME=resolute\n' > "$root/os-release"
     printf 'Suites: resolute\n' > "$root/ros2.sources"
+    # Fedora's repository file keeps $releasever and $basearch literal.
+    cat > "$root/ros2.repo" <<'REPO'
+[ros2]
+name=ROS 2 - $basearch
+enabled=1
+baseurl=http://packages.ros.org/ros2/fedora/$releasever/$basearch/
+gpgcheck=0
+repo_gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-ROS2
+REPO
     # Debian ships this file with every locale commented out.
     printf '# en_US.UTF-8 UTF-8\n' > "$root/locale.gen"
     find "$root" -maxdepth 1 -name 'run.*' -type d -exec rm -r -- {} +
@@ -97,7 +120,7 @@ hints=$(awk -F"'" '/FAILURE_CODE=/{code=$0; sub(/^.*FAILURE_CODE=/,"",code)}
     /FAILURE_HINT=/{printf "%s\t%s\n", code, $2}' "$installer")
 hint_for() { printf '%s\n' "$hints" | awk -F'\t' -v code="$1" '$1 == code { print $2; exit }'; }
 # The first apt step names the OS, so derive it from the script under test.
-first_step=$(sed -n "s/^    apt_update '\\([^']*\\)'.*/\\1/p" "$installer" | sed -n 1p)
+first_step=$(sed -n "s/^ *apt_update '\([^']*\)'.*/\1/p" "$installer" | sed -n 1p)
 [[ -n $first_step ]] || { echo 'No apt_update step found in the script under test' >&2; exit 1; }
 # /bin/dash is absent from RHEL-family images, so test it only when installed.
 shells=(/bin/bash)
@@ -200,6 +223,70 @@ for shell in "${shells[@]}"; do
         absent calls apt-get
         pass "Rolling rejects Debian 12 before changes: $shell / $selection"
     done
+    for spec in '44 rolling' '44 lyrical' '43 lyrical'; do
+        read -r version distro <<< "$spec"
+        for arch in x86_64 aarch64; do
+            reset "ARCH=$arch"
+            printf 'ID=fedora\nVERSION_ID=%s\n' "$version" > "$root/os-release"
+            run 0 "$shell" "$root/setup.sh" --yes --distro "$distro"
+            contains stdout "Detected: Fedora $version / $arch"
+            contains calls 'ros2-release-1.3.0-1.fc.noarch.rpm'
+            contains calls 'dnf -y install'
+            contains calls 'dnf -y makecache'
+            contains calls 'ros-dev-tools'
+            contains calls 'glibc-langpack-en'
+            contains calls "rosdep update --rosdistro $distro"
+            contains stdout 'Fedora is a source-only target'
+            contains stdout "ROS 2 $distro source-build environment setup completed."
+            contains stdout "https://raw.githubusercontent.com/ros2/ros2/$distro/ros2.repos"
+            absent calls 'locale-gen'
+            absent calls 'apt-get'
+            absent calls 'dpkg'
+            absent calls 'add-apt-repository'
+            absent calls 'software-properties-common'
+            absent calls 'build-essential'
+            absent calls "ros-$distro-desktop"
+            absent calls 'vcs import'
+            absent calls 'colcon build'
+            [[ -f $HOME/cache-updated ]]
+            if [[ $distro == lyrical || $distro == rolling ]]; then absent calls python3-flake8; fi
+            # Fedora 44 retired pytest-runner; Fedora 43 still publishes it.
+            if [[ $version == 44 ]]; then
+                absent calls python3-pytest-runner
+            else
+                contains calls python3-pytest-runner
+            fi
+            pass "Fedora source setup: $shell / $version / $arch / $distro"
+        done
+    done
+    for spec in '44 humble' '44 jazzy' '43 rolling' '43 humble' '43 jazzy'; do
+        read -r version distro <<< "$spec"
+        reset
+        printf 'ID=fedora\nVERSION_ID=%s\n' "$version" > "$root/os-release"
+        run 3 "$shell" "$root/setup.sh" --yes --distro "$distro"
+        contains stderr 'ERROR E_DISTRO:'
+        absent calls dnf
+        pass "Fedora rejects an unsupported distribution: $shell / $version / $distro"
+    done
+    for selection in default explicit; do
+        reset
+        printf 'ID=fedora\nVERSION_ID=43\n' > "$root/os-release"
+        arguments=(--yes)
+        [[ $selection != explicit ]] || arguments+=(--distro rolling)
+        run 3 "$shell" "$root/setup.sh" "${arguments[@]}"
+        contains stderr 'Rolling source setup requires Fedora 44'
+        contains stderr 'explicitly select --distro lyrical'
+        absent calls dnf
+        pass "Rolling rejects Fedora 43 before changes: $shell / $selection"
+    done
+    for version in 41 42 45; do
+        reset
+        printf 'ID=fedora\nVERSION_ID=%s\n' "$version" > "$root/os-release"
+        run 3 "$shell" "$root/setup.sh" --yes --distro lyrical
+        contains stderr 'ERROR E_OS:'
+        absent calls dnf
+        pass "Fedora rejects an unsupported release: $shell / $version"
+    done
     for answer in y yes no empty invalid eof; do
         reset
         # Reuse the terminal driver with this script's completion message.
@@ -270,6 +357,32 @@ absent calls 'curl --'
 absent calls 'dpkg --install'
 contains stdout 'Using the installed ros2-apt-source package for this OS release.'
 pass 'reuse the Debian repository package already installed'
+for scenario in missing_repo disabled_repo broken_baseurl; do
+    reset EXISTING_RPM=1
+    printf 'ID=fedora\nVERSION_ID=44\n' > "$root/os-release"
+    case "$scenario" in
+        missing_repo) rm "$root/ros2.repo" ;;
+        disabled_repo) sed -i 's/^enabled=1$/enabled=0/' "$root/ros2.repo" ;;
+        broken_baseurl) sed -i 's|/ros2/fedora/|/ros2/rpm/|' "$root/ros2.repo" ;;
+    esac
+    run 0 sh "$root/setup.sh" --yes
+    contains calls 'ros2-release-1.3.0-1.fc.noarch.rpm'
+    contains calls 'ros2-release.rpm'
+    pass "refresh the Fedora repository after a change: $scenario"
+done
+reset EXISTING_RPM=1
+printf 'ID=fedora\nVERSION_ID=44\n' > "$root/os-release"
+run 0 sh "$root/setup.sh" --yes
+absent calls 'curl --'
+absent calls 'ros2-release.rpm'
+contains stdout 'Using the installed ros2-release package for this OS release.'
+pass 'reuse the Fedora repository package already installed'
+reset EXISTING_RPM=1
+printf 'ID=fedora\nVERSION_ID=43\n' > "$root/os-release"
+run 0 sh "$root/setup.sh" --yes --distro lyrical
+absent calls 'curl --'
+contains stdout 'Using the installed ros2-release package for this OS release.'
+pass 'one Fedora repository package covers every supported release'
 for args in '--distro' '--distro invalid' '--variant desktop'; do
     reset
     read -ra arguments <<< "$args"

@@ -14,12 +14,13 @@ name=${0##*/}
 printf '%s %s\n' "$name" "$*" >> "$TEST_ENV_ROOT/calls"
 case "$name:$*" in
     uname:-s) echo Linux ;;
+    uname:-m) case $TEST_ENV_ARCH in amd64) echo x86_64 ;; arm64) echo aarch64 ;; esac ;;
     dpkg:--print-architecture) echo "$TEST_ENV_ARCH" ;;
     *) echo 'Unexpected command: environment tests must not modify the system.' >&2; exit 99 ;;
 esac
 MOCK
 chmod +x "$root/bin/mock"
-for tool in uname dpkg apt-get sudo id curl dpkg-query locale-gen add-apt-repository rosdep runuser; do
+for tool in uname dpkg apt-get sudo id curl dpkg-query locale-gen add-apt-repository rosdep runuser dnf rpm; do
     ln -s mock "$root/bin/$tool"
 done
 export PATH="$root/bin:$PATH"
@@ -32,6 +33,7 @@ fail() { cat "$root/stdout" "$root/stderr" >&2; echo "FAIL: $*" >&2; exit 1; }
 contains() { grep -Fq -- "$2" "$root/$1" || fail "Missing $2 in $1"; }
 set_os() { printf 'ID=ubuntu\nVERSION_ID=%s\nVERSION_CODENAME=%s\n' "$1" "$2" > "$root/os-release"; }
 set_os_debian() { printf 'ID=debian\nVERSION_ID=%s\nVERSION_CODENAME=%s\n' "$1" "$2" > "$root/os-release"; }
+set_os_fedora() { printf 'ID=fedora\nVERSION_ID=%s\n' "$1" > "$root/os-release"; }
 run() {
     local expected=$1 script=$2 status=0
     shift 2
@@ -172,6 +174,39 @@ for shell in "${shells[@]}"; do
             run 3 "$script" GET_ROS2_DISTRO=humble -- --dry-run
             contains stderr 'ERROR E_DISTRO:'
             pass "Debian-incompatible environment distro rejected: $shell / $script"
+            for spec in '44 lyrical' '44 rolling' '43 lyrical'; do
+                read -r version distro <<< "$spec"
+                set_os_fedora "$version"
+                for TEST_ENV_ARCH in amd64 arm64; do
+                    run 0 "$script" "GET_ROS2_DISTRO=$distro" -- --dry-run
+                    selected "$script" "$distro"
+                    contains stdout "Detected: Fedora $version"
+                    pass "Fedora environment selection: $shell / $script / $version / $TEST_ENV_ARCH / $distro"
+                done
+            done
+            set_os_fedora 44
+            run 0 "$script" -- --dry-run
+            selected "$script" rolling
+            pass "Fedora default environment uses Rolling: $shell / $script"
+            set_os_fedora 43
+            run 3 "$script" GET_ROS2_DISTRO= -- --dry-run
+            contains stderr 'ERROR E_DISTRO:'
+            pass "empty Fedora source environment requires explicit selection: $shell / $script / 43"
+            set_os_fedora 43
+            run 3 "$script" GET_ROS2_DISTRO=rolling -- --dry-run
+            contains stderr 'ERROR E_DISTRO:'
+            contains stderr 'Rolling source setup requires Fedora 44'
+            pass "Rolling rejected on Fedora 43 by environment: $shell / $script"
+            set_os_fedora 44
+            run 3 "$script" GET_ROS2_DISTRO=humble -- --dry-run
+            contains stderr 'ERROR E_DISTRO:'
+            pass "Fedora-incompatible environment distro rejected: $shell / $script"
+            for version in 42 45; do
+                set_os_fedora "$version"
+                run 3 "$script" GET_ROS2_DISTRO=lyrical -- --dry-run
+                contains stderr 'ERROR E_OS:'
+                pass "unsupported Fedora release rejected by environment: $shell / $script / $version"
+            done
         fi
     done
 done

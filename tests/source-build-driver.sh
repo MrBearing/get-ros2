@@ -144,10 +144,42 @@ run 2
 [[ ! -s $TEST_DOCKER_CALLS ]]
 grep -Fq 'SOURCE_BUILD_OS_VERSION must be bookworm or trixie' "$sandbox/stderr"
 pass 'unsupported Debian release rejected before Docker'
-SOURCE_BUILD_OS=fedora SOURCE_BUILD_OS_VERSION=42 SOURCE_BUILD_DISTRO=''
+export SOURCE_BUILD_OS=fedora SOURCE_BUILD_OS_VERSION=44 SOURCE_BUILD_DISTRO=''
+run 0
+grep -Fq 'fedora:44 bash' "$TEST_DOCKER_CALLS"
+grep -Fq 'SOURCE_BUILD_DISTRO=rolling' "$TEST_DOCKER_CALLS"
+[[ $(grep -c '^run ' "$TEST_DOCKER_CALLS") == 1 ]]
+pass 'Fedora 44 defaults to the Rolling source build'
+SOURCE_BUILD_DISTRO=lyrical SOURCE_BUILD_CACHE_MODE=on SOURCE_BUILD_ACTION=prepare
+run 0
+grep -Fq 'SOURCE_BUILD_DISTRO=lyrical' "$TEST_DOCKER_CALLS"
+grep -Fq 'source-build-prepare:/home/builder/ros2_lyrical/exact.repos' "$TEST_DOCKER_CALLS"
+pass 'Fedora 44 supports Lyrical and prepared snapshot collection'
+SOURCE_BUILD_OS_VERSION=43 SOURCE_BUILD_DISTRO=lyrical
+run 0
+grep -Fq 'fedora:43 bash' "$TEST_DOCKER_CALLS"
+grep -Fq 'SOURCE_BUILD_DISTRO=lyrical' "$TEST_DOCKER_CALLS"
+pass 'Fedora 43 supports Lyrical'
+SOURCE_BUILD_DISTRO=''
+run 0
+grep -Fq 'SOURCE_BUILD_DISTRO=lyrical' "$TEST_DOCKER_CALLS"
+pass 'Fedora 43 defaults to Lyrical'
+for combination in '43 rolling' '43 humble' '44 jazzy' '44 humble' '44 invalid'; do
+    read -r SOURCE_BUILD_OS_VERSION SOURCE_BUILD_DISTRO <<< "$combination"
+    run 2
+    [[ ! -s $TEST_DOCKER_CALLS ]]
+    grep -Fq 'Unsupported Fedora/source distribution combination' "$sandbox/stderr"
+    pass "unsupported Fedora source selection rejected before Docker: $combination"
+done
+SOURCE_BUILD_OS_VERSION=42 SOURCE_BUILD_DISTRO=''
 run 2
 [[ ! -s $TEST_DOCKER_CALLS ]]
-grep -Fq 'SOURCE_BUILD_OS must be ubuntu or debian' "$sandbox/stderr"
+grep -Fq 'SOURCE_BUILD_OS_VERSION must be 43 or 44 for Fedora' "$sandbox/stderr"
+pass 'unsupported Fedora release rejected before Docker'
+SOURCE_BUILD_OS=arch SOURCE_BUILD_OS_VERSION=44 SOURCE_BUILD_DISTRO=''
+run 2
+[[ ! -s $TEST_DOCKER_CALLS ]]
+grep -Fq 'SOURCE_BUILD_OS must be ubuntu, debian, or fedora' "$sandbox/stderr"
 pass 'unsupported OS family rejected before Docker'
 unset SOURCE_BUILD_OS SOURCE_BUILD_OS_VERSION
 printf 'Passed %s build orchestration cases\n' "$count"

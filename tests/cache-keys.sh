@@ -29,6 +29,17 @@ status=0
 SOURCE_BUILD_OS=debian SOURCE_BUILD_OS_VERSION=bullseye run || status=$?
 [[ $status == 2 && ! -s $GITHUB_OUTPUT ]]; pass 'unsupported Debian codename rejected'
 unset SOURCE_BUILD_OS SOURCE_BUILD_OS_VERSION
+SOURCE_BUILD_OS=fedora SOURCE_BUILD_OS_VERSION=44 run
+fedora_prefix=$(sed -n 's/^prefix=//p' "$GITHUB_OUTPUT")
+[[ $fedora_prefix == "compiler-v1-fedora-44-amd64-$namespace-" ]]; pass 'Fedora release scopes the compiler cache'
+[[ $fedora_prefix != "$prefix" && $fedora_prefix != "$debian_prefix" ]]; pass 'Fedora, Debian, and Ubuntu caches never share entries'
+SOURCE_BUILD_OS=fedora SOURCE_BUILD_OS_VERSION=43 run
+[[ $(sed -n 's/^prefix=//p' "$GITHUB_OUTPUT") != "$fedora_prefix" ]]; pass 'Fedora release isolation'
+[[ $(sed -n 's/^download_prefix=//p' "$GITHUB_OUTPUT") == "cargo-downloads-v1-fedora-43-amd64-" ]]; pass 'Fedora download cache is release-scoped'
+status=0
+SOURCE_BUILD_OS=fedora SOURCE_BUILD_OS_VERSION=42 run || status=$?
+[[ $status == 2 && ! -s $GITHUB_OUTPUT ]]; pass 'unsupported Fedora release rejected'
+unset SOURCE_BUILD_OS SOURCE_BUILD_OS_VERSION
 source_new=$(printf newsource | sha256sum); source_new=${source_new%% *}
 printf 'namespace=%s\nsource=%s\n' "$namespace" "$source_new" > "$sandbox/context"
 run; [[ $(sed -n 's/^prefix=//p' "$GITHUB_OUTPUT") == "$prefix" && $(sed -n 's/^key=//p' "$GITHUB_OUTPUT") != "$key" ]]; pass 'new sources permit compatible C++ restores'
