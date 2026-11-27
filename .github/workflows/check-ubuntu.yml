@@ -62,7 +62,10 @@ jobs:
               fi
               shellcheck --shell=sh /tmp/installer-under-test.sh
               shellcheck --shell=sh setup-source.sh
+              shellcheck --shell=sh build.sh
               shellcheck --shell=bash tests/*.sh .github/scripts/*.sh
+              sh build.sh --check
+              bash tests/build-scripts.sh
               bash tests/release-deploy.sh
               bash tests/release-assets.sh
               bash tests/verify-download.sh

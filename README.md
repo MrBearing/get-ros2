@@ -311,6 +311,24 @@ Exit codes: `0` for success, `1` for an operation failure, `2` for invalid argum
 
 On RHEL-family systems, `E_DEPENDENCY` also reports the exact packages that no enabled repository provides, so a missing EPEL or CodeReady Builder repository is visible before any ROS 2 package is installed.
 
+## Repository layout
+
+`install.sh` and `setup-source.sh` are generated artifacts, so the published scripts stay
+self-contained and no remote shell library is sourced at runtime. Their sources live in `lib/`:
+shared helpers (`header.sh`, `say-die.sh`, `privileges.sh`, `run.sh`, `apt.sh`, …) are reused
+verbatim by both scripts, while OS-specific and script-specific logic lives in its own fragment
+(`detect-rhel.sh`, `diagnose.sh`, `prepare-source-environment.sh`, …).
+
+```sh
+sh build.sh            # regenerate install.sh and setup-source.sh from lib/
+sh build.sh --check    # fail if a committed script drifted from its fragments
+bash tests/build-scripts.sh
+```
+
+Edit fragments under `lib/`, run `sh build.sh`, and commit the regenerated scripts together.
+CI runs `sh build.sh --check` on every supported OS, so a script that no longer matches `lib/`
+fails the checks.
+
 ## License
 
 This project is licensed under the [MIT License](LICENSE).

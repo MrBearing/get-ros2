@@ -1,0 +1,22 @@
+setup_repository() {
+    if [ "$PKG_MGR" = dnf ]; then
+        setup_repository_rhel
+        return 0
+    fi
+    if [ "$DRY_RUN" -eq 0 ] &&
+        [ "$(dpkg-query -W -f='${db:Status-Status}' ros2-apt-source 2>/dev/null)" = installed ]; then
+        say 'Using the installed ros2-apt-source package.'
+        return 0
+    fi
+    BOOTSTRAP_URL=https://github.com/ros-infrastructure/ros-apt-source/releases/download/$BOOTSTRAP_VERSION/ros2-apt-source_$BOOTSTRAP_VERSION.${CODENAME}_all.deb
+    BOOTSTRAP_FILE=${WORK_DIR:-/tmp/get-ros2.DRY-RUN}/ros2-apt-source.deb
+    run 'Download the official repository configuration package' curl --fail --silent --show-error --location \
+        --proto '=https' --proto-redir '=https' --tlsv1.2 --retry 3 \
+        --connect-timeout 15 --max-time 180 --output "$BOOTSTRAP_FILE" "$BOOTSTRAP_URL"
+    if [ "$DRY_RUN" -eq 0 ]; then
+        printf '%s  %s\n' "$BOOTSTRAP_SHA256" "$BOOTSTRAP_FILE" > "$WORK_DIR/bootstrap.sha256" || die E_LOG 'Unable to create the checksum file.'
+    fi
+    run 'Verify the SHA-256 checksum' sha256sum --check "${WORK_DIR:-/tmp/get-ros2.DRY-RUN}/bootstrap.sha256"
+    run_root 'Configure the ROS 2 APT repository and signing keys' dpkg --install "$BOOTSTRAP_FILE"
+}
+

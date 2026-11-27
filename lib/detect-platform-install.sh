@@ -1,0 +1,28 @@
+detect_platform() {
+    KERNEL=$(uname -s) || die E_DETECTION 'Unable to detect the operating system.' 3
+    case "$KERNEL" in
+        Linux) ;;
+        Darwin)
+            die E_OS 'Automatic installation on macOS is not supported. Follow the official source build instructions: https://docs.ros.org/en/rolling/Installation/Alternatives/macOS-Development-Setup.html' 3 ;;
+        MINGW*|MSYS*|CYGWIN*|Windows*)
+            die E_OS 'On Windows, install Ubuntu 22.04, 24.04, or 26.04 on WSL 2 and run this script inside Ubuntu. For native Windows installation, see: https://docs.ros.org/en/rolling/Installation.html' 3 ;;
+        *) die E_OS "Unsupported operating system: $KERNEL. See https://docs.ros.org/en/rolling/Installation.html" 3 ;;
+    esac
+    [ -r /etc/os-release ] || die E_OS 'Cannot detect the Linux distribution because /etc/os-release is missing or unreadable.' 3
+    # os-release is a system-owned shell-compatible file, not a remote input.
+    ID='' ID_LIKE='' VERSION_ID='' VERSION_CODENAME='' UBUNTU_CODENAME='' PRETTY_NAME='' PLATFORM_ID=''
+    # shellcheck disable=SC1091
+    . /etc/os-release
+    case "$ID" in
+        ubuntu) detect_ubuntu; return 0 ;;
+        debian)
+            die E_OS "Unsupported distribution: ${PRETTY_NAME:-Debian}. The official ROS 2 deb repository publishes Debian as a source build target only, without ros-<distro> binary packages. Official instructions: https://docs.ros.org/en/rolling/Installation/Alternatives/Ubuntu-Development-Setup.html" 3 ;;
+        fedora)
+            die E_OS "Unsupported distribution: ${PRETTY_NAME:-Fedora}. The official ROS 2 RPM repository publishes Fedora as a source build target only, without ros-<distro> binary packages. Official instructions: https://docs.ros.org/en/rolling/Installation/RHEL-Install-RPMs.html" 3 ;;
+    esac
+    case " $ID $ID_LIKE " in
+        *' rhel '*|*' centos '*) detect_rhel; return 0 ;;
+    esac
+    die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. This installer supports Ubuntu LTS and the RHEL 8, 9, and 10 family (including Rocky Linux and AlmaLinux). Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3
+}
+

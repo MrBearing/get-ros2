@@ -1,0 +1,33 @@
+detect_rhel() {
+    PKG_MGR=dnf
+    case "$PLATFORM_ID" in
+        platform:el8) RHEL_MAJOR=8 ;;
+        platform:el9) RHEL_MAJOR=9 ;;
+        platform:el10) RHEL_MAJOR=10 ;;
+        *)
+            case "$VERSION_ID" in
+                8|8.*) RHEL_MAJOR=8 ;;
+                9|9.*) RHEL_MAJOR=9 ;;
+                10|10.*) RHEL_MAJOR=10 ;;
+                *) die E_OS "RHEL ${VERSION_ID:-unknown} is not supported. Use RHEL, Rocky Linux, or AlmaLinux 8, 9, or 10. Official instructions: https://docs.ros.org/en/rolling/Installation/RHEL-Install-RPMs.html" 3 ;;
+            esac ;;
+    esac
+    case "$RHEL_MAJOR" in
+        8) EXPECTED_DISTRO=humble ;;
+        9) EXPECTED_DISTRO=jazzy ;;
+        10) EXPECTED_DISTRO=lyrical ;;
+    esac
+    BOOTSTRAP_SHA256=$BOOTSTRAP_SHA256_RHEL
+    [ -z "$DISTRO" ] && DISTRO=$EXPECTED_DISTRO
+    [ "$DISTRO" = "$EXPECTED_DISTRO" ] ||
+        die E_DISTRO "Use --distro $EXPECTED_DISTRO or GET_ROS2_DISTRO=$EXPECTED_DISTRO on RHEL $RHEL_MAJOR. The $DISTRO packages are not built for this OS release." 3
+    command -v dnf >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'dnf was not found. Run this installer in a standard RHEL-family environment.' 3
+    command -v rpm >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'rpm was not found. Run this installer in a standard RHEL-family environment.' 3
+    ARCH=$(uname -m) || die E_DETECTION 'Unable to detect the package architecture.' 3
+    case "$ARCH" in
+        x86_64|aarch64) ;;
+        *) die E_ARCH "Unsupported CPU architecture: $ARCH. A 64-bit RHEL installation (x86_64 or aarch64) is required." 3 ;;
+    esac
+    report_platform "${PRETTY_NAME:-RHEL $RHEL_MAJOR}"
+}
+
