@@ -18,6 +18,8 @@ Visit [get-ros2.com](https://get-ros2.com/) for installation commands, supported
 | RHEL 10 | [![CI RHEL 10](https://github.com/MrBearing/get-ros2/actions/workflows/ci-rhel-10.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-rhel-10.yml) | [![Published RHEL 10](https://github.com/MrBearing/get-ros2/actions/workflows/published-rhel-10.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-rhel-10.yml) |
 | Debian 12 (bookworm) | [![CI Debian 12](https://github.com/MrBearing/get-ros2/actions/workflows/ci-debian-bookworm.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-debian-bookworm.yml) | Source build only: see [source-build badges](#build-ros-2-from-source) |
 | Debian 13 (trixie) | [![CI Debian 13](https://github.com/MrBearing/get-ros2/actions/workflows/ci-debian-trixie.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-debian-trixie.yml) | Source build only: see [source-build badges](#build-ros-2-from-source) |
+| Fedora 43 | [![CI Fedora 43](https://github.com/MrBearing/get-ros2/actions/workflows/ci-fedora-43.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-fedora-43.yml) | Source build only: see [source-build badges](#build-ros-2-from-source) |
+| Fedora 44 | [![CI Fedora 44](https://github.com/MrBearing/get-ros2/actions/workflows/ci-fedora-44.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-fedora-44.yml) | Source build only: see [source-build badges](#build-ros-2-from-source) |
 
 ## Usage
 
@@ -107,7 +109,7 @@ A checksum verifies that the downloaded file matches the published checksum. It 
 
 These mappings follow the [official ROS installation guidance](https://www.ros.org/blog/getting-started/) and [REP-2000](https://www.ros.org/reps/rep-2000.html) (checked on 2026-11-26). The default variant is `desktop`, which includes RViz and demos. Use `ros-base` for servers or containers that do not need GUI tools.
 
-On RHEL-family systems the installer enables EPEL and the CodeReady Builder repository, installs the official `ros2-release` repository package, and checks that every ROS 2 dependency is available before installing. CentOS 7, Fedora, and CentOS Stream are not supported: the official ROS 2 RPM repository publishes Fedora packages for source builds only, and no binary metapackages. Debian is not supported for binary installation for the same reason, and is supported for [source builds](#build-ros-2-from-source) instead.
+On RHEL-family systems the installer enables EPEL and the CodeReady Builder repository, installs the official `ros2-release` repository package, and checks that every ROS 2 dependency is available before installing. CentOS 7 and CentOS Stream are not supported. The official ROS 2 RPM repository publishes Fedora packages for source builds only, and no binary metapackages, so `install.sh` refuses Fedora and [setup-source.sh](setup-source.sh) supports it instead. Debian is not supported for binary installation for the same reason, and is supported for [source builds](#build-ros-2-from-source) instead.
 
 On Windows, run the script inside a supported Ubuntu installation on WSL 2. The installer detects and stops on native Windows, macOS, unsupported Linux distributions, Ubuntu derivatives, and 32-bit environments, and points to supported environments or the [official installation instructions](https://docs.ros.org/en/rolling/Installation.html). It does not reuse Ubuntu repositories on unverified operating systems.
 
@@ -174,7 +176,7 @@ For bash, use `source /opt/ros/jazzy/setup.bash`. For zsh, use `source /opt/ros/
 
 Use [setup-source.sh](setup-source.sh) to prepare a source-build environment instead of installing binary ROS 2 packages. It installs development tools and prepares rosdep, then prints the remaining checkout, dependency-resolution, and build commands. It does not build ROS 2 automatically.
 
-The source setup script defaults to **Rolling on Ubuntu 26.04 or Debian 13 (trixie)**, on amd64 and arm64. Run it as your normal development user with a writable home directory and sudo access:
+The source setup script defaults to **Rolling on Ubuntu 26.04, Debian 13 (trixie), or Fedora 44**, on amd64/arm64 and x86_64/aarch64. Run it as your normal development user with a writable home directory and sudo access:
 
 ```sh
 curl -fsSL https://get-ros2.com/setup-source.sh | sh
@@ -193,6 +195,9 @@ Stable distributions require an explicit `--distro` or `GET_ROS2_DISTRO` selecti
 | Debian 13 (trixie) | Rolling | Default, or `--distro rolling` |
 | Debian 13 (trixie) | Lyrical | `--distro lyrical` |
 | Debian 12 (bookworm) | Jazzy | `--distro jazzy` |
+| Fedora 44 | Rolling | Default, or `--distro rolling` |
+| Fedora 44 | Lyrical | `--distro lyrical` |
+| Fedora 43 | Lyrical | `--distro lyrical` |
 
 For example, on Ubuntu 24.04:
 
@@ -203,11 +208,11 @@ curl -fsSL https://get-ros2.com/setup-source.sh | sh -s -- --distro jazzy
 curl -fsSL https://get-ros2.com/setup-source.sh | GET_ROS2_DISTRO=jazzy sh
 ```
 
-Without an explicit selection, Ubuntu 22.04, Ubuntu 24.04, and Debian 12 stop before making changes and show the required option. Rolling follows ongoing development, so its target platforms and dependencies may change. This project initially supports Rolling only on Ubuntu 26.04 and Debian 13. Existing `ROS_DISTRO` environment values do not select the source distribution. Binary installation through `install.sh` continues to select the matching stable LTS distribution automatically.
+Without an explicit selection, Ubuntu 22.04, Ubuntu 24.04, Debian 12, and Fedora 43 stop before making changes and show the required option. Rolling follows ongoing development, so its target platforms and dependencies may change. This project initially supports Rolling only on Ubuntu 26.04, Debian 13, and Fedora 44. Existing `ROS_DISTRO` environment values do not select the source distribution. Binary installation through `install.sh` continues to select the matching stable LTS distribution automatically.
 
-Setup installs development tools through APT, configures the ROS repository, generates the UTF-8 locale, and initializes/updates rosdep. Source checkout, workspace dependencies, and compilation remain separate steps. Debian is a source-only target: the official ROS 2 apt-source package publishes development tools for Debian codenames, and no `ros-<distro>-*` binary packages, so `install.sh` refuses Debian. `install.sh --with-dev-tools` installs binary ROS 2 with development tools on Ubuntu; use `setup-source.sh` when building ROS 2 itself.
+Setup installs development tools through APT (or DNF on Fedora), configures the ROS repository, ensures a UTF-8 locale, and initializes/updates rosdep. Source checkout, workspace dependencies, and compilation remain separate steps. Debian and Fedora are source-only targets: the official ROS 2 repository packages publish development tools for their supported releases, and no `ros-<distro>-*` binary packages, so `install.sh` refuses them. `install.sh --with-dev-tools` installs binary ROS 2 with development tools on Ubuntu; use `setup-source.sh` when building ROS 2 itself.
 
-The workflows below build the C++ and Python demos and their required dependencies from source on amd64 and arm64, then verify talker/listener communication. Repository CI badges show the overall OS workflow result, including source builds and installer checks. Published source-build badges show results for the script downloaded from get-ros2.com. Click a badge to view runs and build logs.
+The workflows below build the C++ and Python demos and their required dependencies from source on amd64/arm64 and x86_64/aarch64, then verify talker/listener communication. Repository CI badges show the overall OS workflow result, including source builds and installer checks. Published source-build badges show results for the script downloaded from get-ros2.com. Click a badge to view runs and build logs.
 
 See [source-build CI controls and measurements](.github/SOURCE_BUILD_CI.md) for concurrency settings, compiler caches, and benchmark results.
 
@@ -220,6 +225,8 @@ See [source-build CI controls and measurements](.github/SOURCE_BUILD_CI.md) for 
 | Debian 12 / Jazzy | [![Repository CI including source builds on Debian 12](https://github.com/MrBearing/get-ros2/actions/workflows/ci-debian-bookworm.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-debian-bookworm.yml?query=branch%3Amain) | [![Published source builds on Debian 12](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-debian-bookworm.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-debian-bookworm.yml?query=branch%3Amain) |
 | Debian 13 / Lyrical | [![Repository CI including source builds on Debian 13](https://github.com/MrBearing/get-ros2/actions/workflows/ci-debian-trixie.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-debian-trixie.yml?query=branch%3Amain) | [![Published source builds on Debian 13](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-debian-trixie.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-debian-trixie.yml?query=branch%3Amain) |
 | Debian 13 / Rolling | [![Repository CI including Rolling source builds on Debian 13](https://github.com/MrBearing/get-ros2/actions/workflows/ci-debian-trixie.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-debian-trixie.yml?query=branch%3Amain) | [![Published Rolling source builds on Debian 13](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-debian-rolling.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-debian-rolling.yml?query=branch%3Amain) |
+| Fedora 44 / Rolling | [![Repository CI including Rolling source builds on Fedora 44](https://github.com/MrBearing/get-ros2/actions/workflows/ci-fedora-44.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-fedora-44.yml?query=branch%3Amain) | [![Published Rolling source builds on Fedora 44](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-fedora-44.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-fedora-44.yml?query=branch%3Amain) |
+| Fedora 43 / Lyrical | [![Repository CI including source builds on Fedora 43](https://github.com/MrBearing/get-ros2/actions/workflows/ci-fedora-43.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-fedora-43.yml?query=branch%3Amain) | [![Published source builds on Fedora 43](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-fedora-43.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-fedora-43.yml?query=branch%3Amain) |
 
 ### Verify the source setup script
 
