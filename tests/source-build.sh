@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run only inside a disposable Ubuntu container: prepare, build, and exercise ROS 2.
+# Run only inside a disposable Ubuntu or Debian container: prepare, build, and exercise ROS 2.
 set -euo pipefail
 [[ ${SOURCE_BUILD_TEST_CONTAINER:-} == 1 ]] || { echo 'Run this test in a disposable container with SOURCE_BUILD_TEST_CONTAINER=1.' >&2; exit 1; }
 directory=$(cd -- "$(dirname -- "$0")" && pwd)
@@ -13,14 +13,17 @@ phase=${SOURCE_BUILD_PHASE:-all}
 case "$phase" in all|prepare|build) ;; *) source_build_error 'SOURCE_BUILD_PHASE must be all, prepare, or build.'; exit 2 ;; esac
 setup_script=${1:-$directory/../setup-source.sh}
 # CI selects stable distributions explicitly; an unset value exercises Rolling's default.
-# shellcheck disable=SC1091
+# shellcheck source=tests/build-parallelism.sh
 source /etc/os-release
-case "$VERSION_ID:${SOURCE_BUILD_DISTRO:-}" in
-    22.04:|22.04:humble) distro=humble ;;
-    24.04:|24.04:jazzy) distro=jazzy ;;
-    26.04:) distro=rolling ;;
-    26.04:lyrical|26.04:rolling) distro=$SOURCE_BUILD_DISTRO ;;
-    *) echo 'Unsupported Ubuntu/source distribution combination.' >&2; exit 2 ;;
+case "${ID:?Unsupported container image:} $VERSION_ID:${SOURCE_BUILD_DISTRO:-}" in
+    ubuntu\ 22.04:|ubuntu\ 22.04:humble) distro=humble ;;
+    ubuntu\ 24.04:|ubuntu\ 24.04:jazzy) distro=jazzy ;;
+    ubuntu\ 26.04:) distro=rolling ;;
+    ubuntu\ 26.04:lyrical|ubuntu\ 26.04:rolling) distro=$SOURCE_BUILD_DISTRO ;;
+    debian\ 12:|debian\ 12:jazzy) distro=jazzy ;;
+    debian\ 13:) distro=rolling ;;
+    debian\ 13:lyrical|debian\ 13:rolling) distro=$SOURCE_BUILD_DISTRO ;;
+    *) echo 'Unsupported OS/source distribution combination.' >&2; exit 2 ;;
 esac
 setup_args=(--yes --distro "$distro")
 [[ -n ${SOURCE_BUILD_DISTRO:-} ]] || [[ $distro != rolling ]] || setup_args=(--yes)

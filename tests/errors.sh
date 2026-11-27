@@ -71,7 +71,18 @@ case "$ID" in
             26.04) distro=lyrical ;;
             *) echo "Run this suite on a supported Ubuntu release" >&2; exit 1 ;;
         esac
-        step='Update Ubuntu package indexes'
+        step=$(sed -n "s/^    apt_update '\\([^']*\\)'.*/\\1/p" "$installer" | sed -n 1p)
+        [[ -n $step ]] || { echo 'No apt_update step found in the installer under test' >&2; exit 1; }
+        tool_call='APT::Update::Error-Mode=any'
+        ;;
+    debian)
+        case "$VERSION_CODENAME" in
+            bookworm) distro=jazzy ;;
+            trixie) distro=lyrical ;;
+            *) echo "Run this suite on Debian 12 (bookworm) or Debian 13 (trixie)" >&2; exit 1 ;;
+        esac
+        step=$(sed -n "s/^    apt_update '\\([^']*\\)'.*/\\1/p" "$installer" | sed -n 1p)
+        [[ -n $step ]] || { echo 'No apt_update step found in the installer under test' >&2; exit 1; }
         tool_call='APT::Update::Error-Mode=any'
         ;;
     rhel|rocky|almalinux|centos|fedora)
@@ -100,7 +111,9 @@ while IFS=$'\t' read -r code raw hint; do
         > "$sandbox/stdout" 2> "$sandbox/stderr" || status=$?
     log=$(sed -n 's/^Detailed log: //p' "$sandbox/stderr")
     [[ -z "$log" ]] || printf '%s\n' "$log" >> "$sandbox/logs"
-    expected="[get-ros2] ERROR $code: $step failed (exit code: 100). $hint"
+    prefix=$(sed -n 's/^PROGRAM=//p' "$installer" | sed -n 1p)
+    [[ -n $prefix ]] || { echo 'No PROGRAM name found in the installer under test' >&2; exit 1; }
+    expected="[$prefix] ERROR $code: $step failed (exit code: 100). $hint"
     if [[ "$status" != 1 ]] || ! grep -Fxq -- "$expected" "$sandbox/stderr"; then
         cat "$sandbox/stdout" "$sandbox/stderr" >&2
         printf 'FAIL %s: expected exit 1 and exact diagnostic:\n%s\n' "$code" "$expected" >&2

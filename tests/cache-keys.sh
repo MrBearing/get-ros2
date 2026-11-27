@@ -14,11 +14,21 @@ prefix=$(sed -n 's/^prefix=//p' "$GITHUB_OUTPUT")
 key=$(sed -n 's/^key=//p' "$GITHUB_OUTPUT")
 count=0
 pass() { count=$((count+1)); printf 'ok %s - %s\n' "$count" "$*"; }
-[[ $prefix == "compiler-v1-24.04-amd64-$namespace-" && $key == "$prefix$source_digest-123-1" ]]
+[[ $prefix == "compiler-v1-ubuntu-24.04-amd64-$namespace-" && $key == "$prefix$source_digest-123-1" ]]
 pass 'key includes prepared toolchain and source identities'
 BUILD_ARCH=arm64; run; [[ $(sed -n 's/^prefix=//p' "$GITHUB_OUTPUT") != "$prefix" ]]; pass 'architecture isolation'
 BUILD_ARCH=amd64 UBUNTU_VERSION=26.04; run; [[ $(sed -n 's/^prefix=//p' "$GITHUB_OUTPUT") != "$prefix" ]]; pass 'OS isolation'
 UBUNTU_VERSION=24.04 GITHUB_RUN_ATTEMPT=2; run; [[ $(sed -n 's/^key=//p' "$GITHUB_OUTPUT") != "$key" ]]; pass 'retries can save refreshed compatible results'
+SOURCE_BUILD_OS=debian SOURCE_BUILD_OS_VERSION=bookworm run
+debian_prefix=$(sed -n 's/^prefix=//p' "$GITHUB_OUTPUT")
+[[ $debian_prefix == "compiler-v1-debian-bookworm-amd64-$namespace-" ]]; pass 'Debian codename scopes the compiler cache'
+[[ $debian_prefix != "$prefix" ]]; pass 'Debian and Ubuntu caches never share entries'
+SOURCE_BUILD_OS=debian SOURCE_BUILD_OS_VERSION=trixie run
+[[ $(sed -n 's/^prefix=//p' "$GITHUB_OUTPUT") != "$debian_prefix" ]]; pass 'Debian release isolation'
+status=0
+SOURCE_BUILD_OS=debian SOURCE_BUILD_OS_VERSION=bullseye run || status=$?
+[[ $status == 2 && ! -s $GITHUB_OUTPUT ]]; pass 'unsupported Debian codename rejected'
+unset SOURCE_BUILD_OS SOURCE_BUILD_OS_VERSION
 source_new=$(printf newsource | sha256sum); source_new=${source_new%% *}
 printf 'namespace=%s\nsource=%s\n' "$namespace" "$source_new" > "$sandbox/context"
 run; [[ $(sed -n 's/^prefix=//p' "$GITHUB_OUTPUT") == "$prefix" && $(sed -n 's/^key=//p' "$GITHUB_OUTPUT") != "$key" ]]; pass 'new sources permit compatible C++ restores'

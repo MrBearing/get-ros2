@@ -114,4 +114,40 @@ SOURCE_BUILD_WORKERS='' UBUNTU_VERSION=20.04
 run 2
 [[ ! -s $TEST_DOCKER_CALLS ]]
 pass 'unsupported Ubuntu rejected before Docker'
+export SOURCE_BUILD_OS=debian SOURCE_BUILD_OS_VERSION=bookworm SOURCE_BUILD_WORKERS=2 SOURCE_BUILD_JOBS=2
+SOURCE_BUILD_DISTRO='' SOURCE_BUILD_PROFILE=auto SOURCE_BUILD_CACHE_MODE=off SOURCE_BUILD_ACTION=all
+run 0
+grep -Fq 'debian:bookworm bash' "$TEST_DOCKER_CALLS"
+grep -Fq 'SOURCE_BUILD_DISTRO=jazzy' "$TEST_DOCKER_CALLS"
+[[ $(grep -c '^run ' "$TEST_DOCKER_CALLS") == 1 ]]
+pass 'Debian bookworm defaults to the Jazzy source build'
+SOURCE_BUILD_OS_VERSION=trixie SOURCE_BUILD_DISTRO=rolling SOURCE_BUILD_CACHE_MODE=on SOURCE_BUILD_ACTION=prepare
+run 0
+grep -Fq 'debian:trixie bash' "$TEST_DOCKER_CALLS"
+grep -Fq 'SOURCE_BUILD_DISTRO=rolling' "$TEST_DOCKER_CALLS"
+grep -Fq 'source-build-prepare:/home/builder/ros2_rolling/exact.repos' "$TEST_DOCKER_CALLS"
+pass 'Debian trixie supports Rolling'
+SOURCE_BUILD_DISTRO=lyrical
+run 0
+grep -Fq 'SOURCE_BUILD_DISTRO=lyrical' "$TEST_DOCKER_CALLS"
+grep -Fq '/home/builder/ros2_lyrical/exact.repos' "$TEST_DOCKER_CALLS"
+pass 'Debian trixie supports Lyrical'
+for combination in 'bookworm rolling' 'bookworm lyrical' 'trixie humble' 'trixie jazzy'; do
+    read -r SOURCE_BUILD_OS_VERSION SOURCE_BUILD_DISTRO <<< "$combination"
+    run 2
+    [[ ! -s $TEST_DOCKER_CALLS ]]
+    grep -Fq 'Unsupported Debian/source distribution combination' "$sandbox/stderr"
+    pass "unsupported Debian source selection rejected before Docker: $combination"
+done
+SOURCE_BUILD_OS_VERSION=bullseye SOURCE_BUILD_DISTRO=''
+run 2
+[[ ! -s $TEST_DOCKER_CALLS ]]
+grep -Fq 'SOURCE_BUILD_OS_VERSION must be bookworm or trixie' "$sandbox/stderr"
+pass 'unsupported Debian release rejected before Docker'
+SOURCE_BUILD_OS=fedora SOURCE_BUILD_OS_VERSION=42 SOURCE_BUILD_DISTRO=''
+run 2
+[[ ! -s $TEST_DOCKER_CALLS ]]
+grep -Fq 'SOURCE_BUILD_OS must be ubuntu or debian' "$sandbox/stderr"
+pass 'unsupported OS family rejected before Docker'
+unset SOURCE_BUILD_OS SOURCE_BUILD_OS_VERSION
 printf 'Passed %s build orchestration cases\n' "$count"

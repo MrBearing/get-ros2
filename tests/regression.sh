@@ -229,6 +229,19 @@ for spec in '12 bookworm debian' '43 43 fedora'; do
     read_only
     pass "unsupported source-build-only distribution: $os_id"
 done
+reset
+set_os 12 bookworm debian
+run 3 /bin/sh "$root/install.sh" --yes --distro jazzy
+contains stderr 'ERROR E_OS:'
+contains stderr 'publishes Debian as a source build target only'
+read_only
+pass 'Debian has no binary packages even for a source-only distribution'
+reset
+set_os 13 trixie debian
+run 3 /bin/sh "$root/install.sh" --yes --distro lyrical
+contains stderr 'ERROR E_OS:'
+read_only
+pass 'Debian trixie is not a binary target'
 
 for command in dnf rpm; do
     reset

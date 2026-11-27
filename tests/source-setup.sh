@@ -57,8 +57,9 @@ sha=$(printf 'test repository package\n' | sha256sum); sha=${sha%% *}
 sed -E -e "s|/etc/os-release|$root/os-release|g" \
     -e "s|/etc/ros/rosdep/sources.list.d/20-default.list|$root/rosdep-default.list|g" \
     -e "s|/etc/apt/sources.list.d/ros2.sources|$root/ros2.sources|g" \
+    -e "s|/etc/locale.gen|$root/locale.gen|g" \
     -e "s|/tmp/get-ros2-source\.|$root/run.|g" \
-    -e "s/BOOTSTRAP_SHA256=[a-f0-9]{64}/BOOTSTRAP_SHA256=$sha/g" "$installer" > "$root/setup.sh"
+    -e "s/(BOOTSTRAP_SHA256[A-Z_]*)=[a-f0-9]{64}/\\1=$sha/g" "$installer" > "$root/setup.sh"
 reset() {
     cat > "$root/config" <<'CONFIG'
 KERNEL=Linux
@@ -73,6 +74,8 @@ CONFIG
     printf '%s\n' "$@" >> "$root/config"
     printf 'ID=ubuntu\nVERSION_ID=26.04\nVERSION_CODENAME=resolute\n' > "$root/os-release"
     printf 'Suites: resolute\n' > "$root/ros2.sources"
+    # Debian ships this file with every locale commented out.
+    printf '# en_US.UTF-8 UTF-8\n' > "$root/locale.gen"
     find "$root" -maxdepth 1 -name 'run.*' -type d -exec rm -r -- {} +
     rm -f "$root/rosdep-default.list" "$HOME/cache-updated"
     : > "$root/calls"
@@ -93,6 +96,9 @@ pass() { count=$((count+1)); printf 'ok %s - %s\n' "$count" "$*"; }
 hints=$(awk -F"'" '/FAILURE_CODE=/{code=$0; sub(/^.*FAILURE_CODE=/,"",code)}
     /FAILURE_HINT=/{printf "%s\t%s\n", code, $2}' "$installer")
 hint_for() { printf '%s\n' "$hints" | awk -F'\t' -v code="$1" '$1 == code { print $2; exit }'; }
+# The first apt step names the OS, so derive it from the script under test.
+first_step=$(sed -n "s/^    apt_update '\\([^']*\\)'.*/\\1/p" "$installer" | sed -n 1p)
+[[ -n $first_step ]] || { echo 'No apt_update step found in the script under test' >&2; exit 1; }
 # /bin/dash is absent from RHEL-family images, so test it only when installed.
 shells=(/bin/bash)
 [[ -x /bin/dash ]] && shells=(/bin/dash /bin/bash)
@@ -145,6 +151,55 @@ for shell in "${shells[@]}"; do
             pass "Rolling rejects unsupported Ubuntu before changes: $shell / $version / $selection"
         done
     done
+    for spec in '13 trixie rolling' '13 trixie lyrical' '12 bookworm jazzy'; do
+        read -r version codename distro <<< "$spec"
+        for arch in amd64 arm64; do
+            reset "ARCH=$arch"
+            printf 'ID=debian\nVERSION_ID=%s\nVERSION_CODENAME=%s\n' "$version" "$codename" > "$root/os-release"
+            printf 'Suites: %s\n' "$codename" > "$root/ros2.sources"
+            run 0 "$shell" "$root/setup.sh" --yes --distro "$distro"
+            contains stdout "Detected: Debian $version ($codename) / $arch"
+            contains calls "ros2-apt-source_1.3.0.${codename}_all.deb"
+            contains calls 'ros-dev-tools'
+            contains calls "rosdep update --rosdistro $distro"
+            contains stdout 'Enable the UTF-8 locale in the locale list'
+            contains calls 'locale-gen'
+            absent calls 'locale-gen en_US.UTF-8'
+            grep -q '^en_US.UTF-8 UTF-8$' "$root/locale.gen" || { cat "$root/locale.gen"; echo 'Missing en_US.UTF-8 locale entry' >&2; exit 1; }
+            contains stdout "ROS 2 $distro source-build environment setup completed."
+            contains stdout 'Debian is a source-only target'
+            contains stdout "https://raw.githubusercontent.com/ros2/ros2/$distro/ros2.repos"
+            absent calls 'add-apt-repository'
+            absent calls 'software-properties-common'
+            absent calls "ros-$distro-desktop"
+            absent calls 'vcs import'
+            absent calls 'colcon build'
+            [[ -f $HOME/cache-updated ]]
+            if [[ $codename == trixie ]]; then contains calls python3-mypy; fi
+            if [[ $codename == bookworm ]]; then contains calls python3-flake8-deprecated; fi
+            pass "Debian source setup: $shell / $version / $arch / $distro"
+        done
+    done
+    for spec in '12 bookworm rolling' '12 bookworm lyrical' '13 trixie humble' '13 trixie jazzy'; do
+        read -r version codename distro <<< "$spec"
+        reset
+        printf 'ID=debian\nVERSION_ID=%s\nVERSION_CODENAME=%s\n' "$version" "$codename" > "$root/os-release"
+        run 3 "$shell" "$root/setup.sh" --yes --distro "$distro"
+        contains stderr 'ERROR E_DISTRO:'
+        absent calls apt-get
+        pass "Debian rejects an unsupported distribution: $shell / $codename / $distro"
+    done
+    for selection in default explicit; do
+        reset
+        printf 'ID=debian\nVERSION_ID=12\nVERSION_CODENAME=bookworm\n' > "$root/os-release"
+        arguments=(--yes)
+        [[ $selection != explicit ]] || arguments+=(--distro rolling)
+        run 3 "$shell" "$root/setup.sh" "${arguments[@]}"
+        contains stderr 'Rolling source setup requires Debian 13 (trixie)'
+        contains stderr 'explicitly select --distro jazzy'
+        absent calls apt-get
+        pass "Rolling rejects Debian 12 before changes: $shell / $selection"
+    done
     for answer in y yes no empty invalid eof; do
         reset
         # Reuse the terminal driver with this script's completion message.
@@ -193,6 +248,28 @@ for scenario in old_package missing_source disabled_source old_suite; do
     contains calls 'dpkg --install'
     pass "refresh repository after Ubuntu upgrade: $scenario"
 done
+for scenario in old_package missing_source; do
+    reset EXISTING_APT=1
+    printf 'ID=debian\nVERSION_ID=13\nVERSION_CODENAME=trixie\n' > "$root/os-release"
+    printf 'Suites: trixie\n' > "$root/ros2.sources"
+    case "$scenario" in
+        old_package) printf 'APT_VERSION=1.3.0~bookworm\n' >> "$root/config" ;;
+        missing_source) rm "$root/ros2.sources" ;;
+    esac
+    run 0 sh "$root/setup.sh" --yes
+    contains calls 'ros2-apt-source_1.3.0.trixie_all.deb'
+    contains calls 'dpkg --install'
+    pass "refresh repository after Debian upgrade: $scenario"
+done
+reset EXISTING_APT=1
+printf 'APT_VERSION=1.3.0~trixie\n' >> "$root/config"
+printf 'ID=debian\nVERSION_ID=13\nVERSION_CODENAME=trixie\n' > "$root/os-release"
+printf 'Suites: trixie\n' > "$root/ros2.sources"
+run 0 sh "$root/setup.sh" --yes
+absent calls 'curl --'
+absent calls 'dpkg --install'
+contains stdout 'Using the installed ros2-apt-source package for this OS release.'
+pass 'reuse the Debian repository package already installed'
 for args in '--distro' '--distro invalid' '--variant desktop'; do
     reset
     read -ra arguments <<< "$args"
@@ -223,10 +300,25 @@ for spec in 'KERNEL=Darwin' 'ARCH=armhf'; do
     pass "unsupported $spec"
 done
 reset
-sed -i s/ubuntu/debian/ "$root/os-release"
+sed -i s/ubuntu/linuxmint/ "$root/os-release"
 run 3 sh "$root/setup.sh" --yes
 contains stderr 'ERROR E_OS:'
 pass 'unsupported distribution'
+for codename in bullseye buster sarge; do
+    reset
+    printf 'ID=debian\nVERSION_ID=11\nVERSION_CODENAME=%s\n' "$codename" > "$root/os-release"
+    run 3 sh "$root/setup.sh" --yes
+    contains stderr 'ERROR E_OS:'
+    absent calls apt-get
+    pass "unsupported Debian codename: $codename"
+done
+reset
+printf 'ID=debian\nVERSION_ID=12\nVERSION_CODENAME=trixie\n' > "$root/os-release"
+run 3 sh "$root/setup.sh" --yes --distro jazzy
+contains stderr 'ERROR E_OS:'
+contains stderr 'The OS version and codename do not match'
+absent calls apt-get
+pass 'Debian version and codename mismatch'
 for spec in 'curl --output E_NETWORK' 'rosdep init E_ROSDEP' 'rosdep update E_ROSDEP' 'vcs --version E_TOOLS'; do
     read -r tool match code <<< "$spec"
     reset "FAIL_TOOL=$tool" "FAIL_MATCH=$match" "FAIL_TEXT='test tool failure'"
@@ -250,7 +342,7 @@ while IFS=$'\t' read -r code raw _; do
     hint=$(hint_for "$code")
     [[ -n $hint ]] || { echo "No diagnostic hint for $code in the script under test" >&2; exit 1; }
     run 1 sh "$root/setup.sh" --yes
-    expected="[get-ros2-source] ERROR $code: Update Ubuntu package indexes failed (exit code: 28). $hint"
+    expected="[get-ros2-source] ERROR $code: $first_step failed (exit code: 28). $hint"
     grep -Fxq -- "$expected" "$root/stderr" || { cat "$root/stderr" >&2; exit 1; }
     absent calls 'rosdep update'
     log=$(sed -n 's/^Detailed log: //p' "$root/stderr")

@@ -31,6 +31,7 @@ pass() { count=$((count + 1)); printf 'ok %s - %s\n' "$count" "$*"; }
 fail() { cat "$root/stdout" "$root/stderr" >&2; echo "FAIL: $*" >&2; exit 1; }
 contains() { grep -Fq -- "$2" "$root/$1" || fail "Missing $2 in $1"; }
 set_os() { printf 'ID=ubuntu\nVERSION_ID=%s\nVERSION_CODENAME=%s\n' "$1" "$2" > "$root/os-release"; }
+set_os_debian() { printf 'ID=debian\nVERSION_ID=%s\nVERSION_CODENAME=%s\n' "$1" "$2" > "$root/os-release"; }
 run() {
     local expected=$1 script=$2 status=0
     shift 2
@@ -145,6 +146,32 @@ for shell in "${shells[@]}"; do
                 contains stderr 'ERROR E_DISTRO:'
                 pass "empty source environment still requires explicit stable selection: $shell / $version"
             done
+            for spec in '13 trixie lyrical' '13 trixie rolling' '12 bookworm jazzy'; do
+                read -r version codename distro <<< "$spec"
+                set_os_debian "$version" "$codename"
+                for TEST_ENV_ARCH in amd64 arm64; do
+                    run 0 "$script" "GET_ROS2_DISTRO=$distro" -- --dry-run
+                    selected "$script" "$distro"
+                    contains stdout "Detected: Debian $version ($codename)"
+                    pass "Debian environment selection: $shell / $script / $version / $TEST_ENV_ARCH / $distro"
+                done
+            done
+            set_os_debian 13 trixie
+            run 0 "$script" -- --dry-run
+            selected "$script" rolling
+            pass "Debian default environment uses Rolling: $shell / $script"
+            set_os_debian 12 bookworm
+            run 3 "$script" GET_ROS2_DISTRO= -- --dry-run
+            contains stderr 'ERROR E_DISTRO:'
+            pass "empty Debian source environment requires explicit selection: $shell / $script / bookworm"
+            set_os_debian 12 bookworm
+            run 3 "$script" GET_ROS2_DISTRO=rolling -- --dry-run
+            contains stderr 'ERROR E_DISTRO:'
+            pass "Rolling rejected on Debian 12 by environment: $shell / $script"
+            set_os_debian 13 trixie
+            run 3 "$script" GET_ROS2_DISTRO=humble -- --dry-run
+            contains stderr 'ERROR E_DISTRO:'
+            pass "Debian-incompatible environment distro rejected: $shell / $script"
         fi
     done
 done
