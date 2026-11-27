@@ -1,14 +1,28 @@
 #!/usr/bin/env bash
 # Prepare a fresh environment, then build with optional compiler/download caches.
 set -euo pipefail
-case ${UBUNTU_VERSION:-} in 22.04|24.04|26.04) ;; *) echo 'UBUNTU_VERSION must be 22.04, 24.04, or 26.04.' >&2; exit 2 ;; esac
-case "$UBUNTU_VERSION:${SOURCE_BUILD_DISTRO:-}" in
-    22.04:|22.04:humble) distro=humble ;;
-    24.04:|24.04:jazzy) distro=jazzy ;;
-    26.04:|26.04:lyrical) distro=lyrical ;;
-    26.04:rolling) distro=rolling ;;
-    *) echo 'Unsupported Ubuntu/source distribution combination.' >&2; exit 2 ;;
-esac
+# SOURCE_BUILD_OS selects the container image family; UBUNTU_VERSION stays the
+# Ubuntu shorthand so existing callers keep working.
+os=${SOURCE_BUILD_OS:-ubuntu}
+os_version=${SOURCE_BUILD_OS_VERSION:-${UBUNTU_VERSION:-}}
+case "$os" in ubuntu|debian) ;; *) echo 'SOURCE_BUILD_OS must be ubuntu or debian.' >&2; exit 2 ;; esac
+if [[ $os == ubuntu ]]; then
+    case ${os_version:-} in 22.04|24.04|26.04) ;; *) echo 'UBUNTU_VERSION must be 22.04, 24.04, or 26.04.' >&2; exit 2 ;; esac
+    case "$os_version:${SOURCE_BUILD_DISTRO:-}" in
+        22.04:|22.04:humble) distro=humble ;;
+        24.04:|24.04:jazzy) distro=jazzy ;;
+        26.04:|26.04:lyrical) distro=lyrical ;;
+        26.04:rolling) distro=rolling ;;
+        *) echo 'Unsupported Ubuntu/source distribution combination.' >&2; exit 2 ;;
+    esac
+else
+    case ${os_version:-} in bookworm|trixie) ;; *) echo 'SOURCE_BUILD_OS_VERSION must be bookworm or trixie for Debian.' >&2; exit 2 ;; esac
+    case "$os_version:${SOURCE_BUILD_DISTRO:-}" in
+        bookworm:|bookworm:jazzy) distro=jazzy ;;
+        trixie:|trixie:lyrical|trixie:rolling) distro=${SOURCE_BUILD_DISTRO:-rolling} ;;
+        *) echo 'Unsupported Debian/source distribution combination.' >&2; exit 2 ;;
+    esac
+fi
 profile=${SOURCE_BUILD_PROFILE:-auto}
 cache=${SOURCE_BUILD_CACHE_MODE:-off}
 action=${SOURCE_BUILD_ACTION:-all}
@@ -41,7 +55,7 @@ collect() {
 # Keep the direct uncached invocation available for local checks.
 if [[ $action == all && $cache == off && $profile != benchmark ]]; then
     docker run --name source-build "${common[@]}" "${settings[@]}" -e SOURCE_BUILD_CACHE=off \
-        -e SOURCE_BUILD_PROFILE="$profile" "ubuntu:$UBUNTU_VERSION" bash tests/source-build.sh "$installer"
+        -e SOURCE_BUILD_PROFILE="$profile" "$os:$os_version" bash tests/source-build.sh "$installer"
     exit 0
 fi
 image=get-ros2-source-benchmark
@@ -53,7 +67,7 @@ if [[ $action != build ]]; then
     [[ $profile != benchmark ]] || prepare_profile=auto
     docker run --name source-build-prepare "${common[@]}" "${settings[@]}" \
         -e SOURCE_BUILD_PHASE=prepare -e SOURCE_BUILD_CACHE="$prepare_cache" -e SOURCE_BUILD_PROFILE="$prepare_profile" \
-        "ubuntu:$UBUNTU_VERSION" bash tests/source-build.sh "$installer"
+        "$os:$os_version" bash tests/source-build.sh "$installer"
     docker commit source-build-prepare "$image" >/dev/null
     collect source-build-prepare
     printf 'prepare_seconds=%s\n' "$((SECONDS - prepare_started))" > _ci/source-build/source-build-prepare/phase-metrics.txt
