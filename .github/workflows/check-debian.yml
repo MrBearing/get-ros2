@@ -78,7 +78,7 @@ jobs:
               bash tests/regression.sh
               # tests/errors.sh and tests/run.sh exercise install.sh against the host OS,
               # which Debian rejects before any package-manager step.
-              bash tests/fetch.sh setup-source.sh /tmp/setup-source-under-test.sh
+              bash tests/fetch.sh setup-source.sh setup-source.sh
               cp /tmp/setup-source-under-test.sh /artifacts/setup-source.sh
             '
       - name: Preserve the exact tested source script

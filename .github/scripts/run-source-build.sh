@@ -5,7 +5,7 @@ set -euo pipefail
 # Ubuntu shorthand so existing callers keep working.
 os=${SOURCE_BUILD_OS:-ubuntu}
 os_version=${SOURCE_BUILD_OS_VERSION:-${UBUNTU_VERSION:-}}
-case "$os" in ubuntu|debian) ;; *) echo 'SOURCE_BUILD_OS must be ubuntu or debian.' >&2; exit 2 ;; esac
+case "$os" in ubuntu|debian|fedora) ;; *) echo 'SOURCE_BUILD_OS must be ubuntu, debian, or fedora.' >&2; exit 2 ;; esac
 if [[ $os == ubuntu ]]; then
     case ${os_version:-} in 22.04|24.04|26.04) ;; *) echo 'UBUNTU_VERSION must be 22.04, 24.04, or 26.04.' >&2; exit 2 ;; esac
     case "$os_version:${SOURCE_BUILD_DISTRO:-}" in
@@ -15,12 +15,20 @@ if [[ $os == ubuntu ]]; then
         26.04:rolling) distro=rolling ;;
         *) echo 'Unsupported Ubuntu/source distribution combination.' >&2; exit 2 ;;
     esac
-else
+elif [[ $os == debian ]]; then
     case ${os_version:-} in bookworm|trixie) ;; *) echo 'SOURCE_BUILD_OS_VERSION must be bookworm or trixie for Debian.' >&2; exit 2 ;; esac
     case "$os_version:${SOURCE_BUILD_DISTRO:-}" in
         bookworm:|bookworm:jazzy) distro=jazzy ;;
         trixie:|trixie:lyrical|trixie:rolling) distro=${SOURCE_BUILD_DISTRO:-rolling} ;;
         *) echo 'Unsupported Debian/source distribution combination.' >&2; exit 2 ;;
+    esac
+else
+    # Fedora's repository publishes one release series per Fedora release, matching setup-source.sh.
+    case ${os_version:-} in 43|44) ;; *) echo 'SOURCE_BUILD_OS_VERSION must be 43 or 44 for Fedora.' >&2; exit 2 ;; esac
+    case "$os_version:${SOURCE_BUILD_DISTRO:-}" in
+        44:|44:lyrical|44:rolling) distro=${SOURCE_BUILD_DISTRO:-rolling} ;;
+        43:|43:lyrical) distro=lyrical ;;
+        *) echo 'Unsupported Fedora/source distribution combination.' >&2; exit 2 ;;
     esac
 fi
 profile=${SOURCE_BUILD_PROFILE:-auto}
