@@ -1,8 +1,10 @@
 # Source-build CI controls
 
-The source-build checks compile the C++/Python demos, CLI, and their dependency closure on Ubuntu 22.04, 24.04, and 26.04 using native amd64/arm64 runners. Every normal run starts with a clean Ubuntu container and runs source environment setup. These controls configure the CI build, not `setup-source.sh` itself.
+The source-build checks compile the C++/Python demos, CLI, and their dependency closure on Ubuntu 22.04, 24.04, and 26.04 and on Debian 12 (bookworm) and 13 (trixie), using native amd64/arm64 runners. Every normal run starts with a clean `ubuntu:` or `debian:` container and runs source environment setup. These controls configure the CI build, not `setup-source.sh` itself.
 
-CI explicitly selects Humble on 22.04, Jazzy on 24.04, and Lyrical on 26.04. Ubuntu 26.04 repository CI also builds Rolling on both architectures. `published-source-rolling.yml` checks the verified published script separately, with cache-free scheduled builds. It can fail until a release with Rolling support is deployed. The reusable `check-source.yml` accepts a `distro` input; empty keeps the OS-matching stable CI selection. Source-build artifacts include the selected distribution in their names to separate stable and Rolling results.
+CI explicitly selects Humble on 22.04, Jazzy on 24.04, and Lyrical on 26.04. Ubuntu 26.04 repository CI also builds Rolling on both architectures. Debian is a source-only target: the official ROS 2 apt-source package publishes development tools for Debian codenames and no `ros-<distro>-*` binary packages, so Debian has no published-installer checks and appears only in source-build workflows. Debian CI selects Jazzy on bookworm and Rolling on trixie, and `published-source-debian-trixie.yml` checks Lyrical on the published script. `published-source-rolling.yml` and `published-source-debian-rolling.yml` check the verified published script separately, with cache-free scheduled builds. They can fail until a release with Rolling support is deployed. The reusable `check-source.yml` accepts a `distro` input; empty keeps the OS-matching stable CI selection. Source-build artifacts include the selected distribution in their names to separate stable and Rolling results.
+
+Debian checks run through the reusable `check-debian.yml`, which mirrors `check-ubuntu.yml` for shell and script tests and then calls `check-source.yml`. `tests/errors.sh` and `tests/run.sh` are excluded on Debian: they exercise `install.sh` against the host OS, which Debian rejects before any package-manager step.
 
 Dependency resolution uses the same recursive package selection as the build (`demo_nodes_cpp`, `demo_nodes_py`, and `ros2run`), rather than every package in the source manifest. This avoids requiring binary dependencies of unrelated GUI packages/examples and still fails on unresolved dependencies in the tested closure. Artifacts record the selected paths in `build-package-paths.txt`. These checks do not validate a complete workspace build; the user's printed full-workspace build commands may require additional dependencies.
 
@@ -28,14 +30,23 @@ The memory budget describes the runner/container allocation and assumes a clean 
 
 The helper sets `MAKEFLAGS`, `CMAKE_BUILD_PARALLEL_LEVEL`, and `CARGO_BUILD_JOBS` to coordinate nested builds. Packages may have their own build-tool overrides; these settings are a concurrency budget, not a strict memory or process limit. Defaults remain conservative and must be evaluated using recorded measurements.
 
-For a local disposable container, the corresponding environment variables are `SOURCE_BUILD_PROFILE`, `SOURCE_BUILD_WORKERS`, and `SOURCE_BUILD_JOBS`:
+For a local disposable container, the corresponding environment variables are `SOURCE_BUILD_PROFILE`, `SOURCE_BUILD_WORKERS`, and `SOURCE_BUILD_JOBS`. `SOURCE_BUILD_OS` (default `ubuntu`) and `SOURCE_BUILD_OS_VERSION` select the container family and release; `SOURCE_BUILD_DISTRO` selects the source distribution.
 
 ```sh
+# Ubuntu 24.04 / Jazzy
 docker run --rm --init --cpus=4 --memory=16g \
   -e SOURCE_BUILD_TEST_CONTAINER=1 -e DEBIAN_FRONTEND=noninteractive \
   -e SOURCE_BUILD_PROFILE=auto -e SOURCE_BUILD_WORKERS=2 -e SOURCE_BUILD_JOBS=2 \
   -v "$PWD:/workspace:ro" -w /workspace \
   ubuntu:24.04 bash tests/source-build.sh
+
+# Debian 13 (trixie) / Rolling
+docker run --rm --init --cpus=4 --memory=16g \
+  -e SOURCE_BUILD_TEST_CONTAINER=1 -e DEBIAN_FRONTEND=noninteractive \
+  -e SOURCE_BUILD_OS=debian -e SOURCE_BUILD_OS_VERSION=trixie \
+  -e SOURCE_BUILD_DISTRO=rolling -e SOURCE_BUILD_PROFILE=auto \
+  -v "$PWD:/workspace:ro" -w /workspace \
+  debian:trixie bash tests/source-build.sh
 ```
 
 ## Measurements and comparison
@@ -82,14 +93,16 @@ Evidence: [Ubuntu 22.04](https://github.com/MrBearing/get-ros2/actions/runs/3742
 
 Normal source CI uses `source_cache=on`; select `off` in Run workflow to bypass restoration, storage, and compiler wrappers. `source_cache=benchmark` compares no-cache, cold cache, and warm cache builds from independent copies of one prepared environment, with the same ROS revisions and APT packages. This is separate from the concurrency benchmark, which always remains cache-free. The reusable workflow takes the option as `cache_mode`.
 
-Every run still executes setup, rosdep, and a source checkout in a new Ubuntu container. Compiler caches are mounted only for compilation. Build/install directories and entire installed environments are never restored. Links are executed again, and the source-built C++/Python communication check runs for every profile.
+Every run still executes setup, rosdep, and a source checkout in a new Ubuntu or Debian container. Compiler caches are mounted only for compilation. Build/install directories and entire installed environments are never restored. Links are executed again, and the source-built C++/Python communication check runs for every profile.
 
-- C/C++: Ubuntu's ccache with compiler-content checks and no relaxed input checks; storage is limited to 512 MiB. PATH wrappers cover nested builds that use the detected compiler or search PATH. Hard-coded compiler paths can bypass caching.
+- C/C++: the distribution's ccache with compiler-content checks and no relaxed input checks; storage is limited to 512 MiB. PATH wrappers cover nested builds that use the detected compiler or search PATH. Hard-coded compiler paths can bypass caching.
 - Rust: verified sccache 0.18.0 binaries from its official release, `RUSTC_WRAPPER`, and incremental compilation disabled; storage is limited to 768 MiB. Rust caches use a source-manifest namespace in addition to toolchain isolation, so changed source revisions cannot restore old Rust results. Obsolete Rust namespaces are discarded.
 - Cargo downloads: compressed registry archives and Git databases are reused; each download category is pruned to 256 MiB after compilation. Cargo configuration, credentials, executable tools, extracted registry source trees, and target directories are not uploaded.
 - APT downloads are not cached in this implementation. APT index refresh, signed package resolution, and installation continue on every run. This avoids introducing root-owned package-cache mounts into the setup test; download caching can be revisited if measurements show it dominates remaining time.
 
-Compiler restore prefixes separate Ubuntu release, native CPU architecture, compiler/tool binary contents, all installed APT package versions, and the release build configuration. A source revision changes the save key while allowing compatible C++ objects to be restored and revalidated by ccache. Source/header/compiler-option changes are checked by the compiler cache, and system/toolchain package changes select a new prefix. Rust does not use the C++ cross-revision fallback. New run/attempt keys permit cache updates despite GitHub's immutable cache entries.
+Compiler restore prefixes separate the OS family and release (`ubuntu-24.04`, `debian-bookworm`, …), native CPU architecture, compiler/tool binary contents, all installed APT package versions, and the release build configuration. A source revision changes the save key while allowing compatible C++ objects to be restored and revalidated by ccache. Source/header/compiler-option changes are checked by the compiler cache, and system/toolchain package changes select a new prefix. Rust does not use the C++ cross-revision fallback. New run/attempt keys permit cache updates despite GitHub's immutable cache entries.
+
+The prepared container writes `cache-context.txt` (toolchain namespace plus source-manifest digest) only when the prepare phase runs with caching enabled, so `cache_mode=off` runs have no context file and skip the cache-key step entirely.
 
 PRs restore compatible caches but never upload them. Only main pushes and authorized manual workflow runs save caches, within GitHub's branch/repository cache isolation. No `pull_request_target` trigger is used. Scheduled published-source checks always use `off`, providing a regular fresh build. Restoration/storage errors are non-fatal; missing caches cause real compilation. Compiler errors still fail the check.
 
