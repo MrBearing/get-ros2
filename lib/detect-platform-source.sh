@@ -16,16 +16,28 @@ detect_platform() {
     case "$ID" in
         ubuntu) detect_ubuntu_source ;;
         debian) detect_debian_source ;;
+        fedora) detect_fedora_source ;;
         *)
-            die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. This installer supports Ubuntu LTS and Debian for source builds, and does not support RHEL-based distributions, Linux Mint, or other derivatives. Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3 ;;
+            die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. This installer supports Ubuntu LTS, Debian, and Fedora for source builds, and does not support RHEL-based distributions, Linux Mint, or other derivatives. Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3 ;;
     esac
-    command -v apt-get >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'apt-get was not found. Run this installer in a standard Ubuntu or Debian environment.' 3
-    command -v dpkg >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'dpkg was not found. Run this installer in a standard Ubuntu or Debian environment.' 3
-    ARCH=$(dpkg --print-architecture) || die E_DETECTION 'Unable to detect the package architecture.' 3
-    case "$ARCH" in
-        amd64|arm64) ;;
-        *) die E_ARCH "Unsupported CPU architecture: $ARCH. A 64-bit Ubuntu or Debian installation (amd64 or arm64) is required." 3 ;;
-    esac
+    if [ "$OS_IS_FEDORA" = 1 ]; then
+        # Fedora has no dpkg, and its os-release has no codename to query.
+        command -v dnf >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'dnf was not found. Run this installer in a standard Fedora environment.' 3
+        command -v rpm >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'rpm was not found. Run this installer in a standard Fedora environment.' 3
+        ARCH=$(uname -m) || die E_DETECTION 'Unable to detect the package architecture.' 3
+        case "$ARCH" in
+            x86_64|aarch64) ;;
+            *) die E_ARCH "Unsupported CPU architecture: $ARCH. A 64-bit Fedora installation (x86_64 or aarch64) is required." 3 ;;
+        esac
+    else
+        command -v apt-get >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'apt-get was not found. Run this installer in a standard Ubuntu or Debian environment.' 3
+        command -v dpkg >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'dpkg was not found. Run this installer in a standard Ubuntu or Debian environment.' 3
+        ARCH=$(dpkg --print-architecture) || die E_DETECTION 'Unable to detect the package architecture.' 3
+        case "$ARCH" in
+            amd64|arm64) ;;
+            *) die E_ARCH "Unsupported CPU architecture: $ARCH. A 64-bit Ubuntu or Debian installation (amd64 or arm64) is required." 3 ;;
+        esac
+    fi
     say "Detected: $OS_LABEL / $ARCH → ROS 2 $DISTRO source-build environment"
     if [ "$DISTRO" = rolling ]; then
         say 'Rolling tracks ongoing development; its target platforms and dependencies may change.'

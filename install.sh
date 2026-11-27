@@ -387,6 +387,10 @@ dnf_install() {
     run_root "$INSTALL_STEP" dnf -y install "$@"
 }
 
+dnf_makecache() {
+    run_root "$1" dnf -y makecache
+}
+
 # RHEL 8/9/10 need EPEL for dependencies and CodeReady Builder (CRB, named
 # PowerTools on 8) for development libraries. Both are documented prerequisites.
 enable_rhel_repositories() {

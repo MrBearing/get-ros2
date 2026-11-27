@@ -40,9 +40,12 @@ LOG_FILE=
 BOOTSTRAP_VERSION=1.3.0
 OS_IS_UBUNTU=0
 OS_IS_DEBIAN=0
-# Repository configuration package shipped by ros-infrastructure/ros-apt-source.
+OS_IS_FEDORA=0
+# Repository configuration packages shipped by ros-infrastructure/ros-apt-source.
 BOOTSTRAP_SHA256_DEBIAN_BOOKWORM=d5fdc7050221ab0983a4faf572590fca265c3ffd3f23650fff7a0d62297d81d7
 BOOTSTRAP_SHA256_DEBIAN_TRIXIE=1339b4eb887d81aa561dd56e6e047685765492e383e29ff4bc2f8cff3c6506ed
+# The Fedora release package carries $releasever, so one checksum covers every supported release.
+BOOTSTRAP_SHA256_FEDORA=785d19f278a45498cbfeeb9f5052411cc2b9ee838bab7bbe9d7a97784f39932a
 
 say() { printf '[%s] %s\n' "$PROGRAM" "$*"; }
 
@@ -56,7 +59,7 @@ die() {
 
 usage() {
     cat <<'USAGE'
-ROS 2 source-build environment setup — Ubuntu LTS and Debian (amd64 / arm64)
+ROS 2 source-build environment setup — Ubuntu LTS, Debian, and Fedora (amd64 / arm64)
 This is an UNOFFICIAL installer, not an official ROS 2 installer.
 Provided AS IS, WITHOUT WARRANTY OF ANY KIND.
 
@@ -82,7 +85,10 @@ Supported: Ubuntu 26.04 → Rolling (default) or Lyrical
            Ubuntu 22.04 → Humble / 24.04 → Jazzy (explicit --distro or GET_ROS2_DISTRO required)
            Debian 13 (trixie) → Rolling (default) or Lyrical
            Debian 12 (bookworm) → Jazzy (explicit --distro or GET_ROS2_DISTRO required)
-Debian targets are source-only: the official ROS 2 repository publishes no Debian binary packages.
+           Fedora 44 → Rolling (default) or Lyrical
+           Fedora 43 → Lyrical (explicit --distro or GET_ROS2_DISTRO required)
+Debian and Fedora targets are source-only: the official ROS 2 repository publishes
+no Debian or Fedora binary packages.
 Rolling's target platforms and dependencies may change over time.
 USAGE
 }
@@ -125,16 +131,28 @@ detect_platform() {
     case "$ID" in
         ubuntu) detect_ubuntu_source ;;
         debian) detect_debian_source ;;
+        fedora) detect_fedora_source ;;
         *)
-            die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. This installer supports Ubuntu LTS and Debian for source builds, and does not support RHEL-based distributions, Linux Mint, or other derivatives. Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3 ;;
+            die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. This installer supports Ubuntu LTS, Debian, and Fedora for source builds, and does not support RHEL-based distributions, Linux Mint, or other derivatives. Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3 ;;
     esac
-    command -v apt-get >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'apt-get was not found. Run this installer in a standard Ubuntu or Debian environment.' 3
-    command -v dpkg >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'dpkg was not found. Run this installer in a standard Ubuntu or Debian environment.' 3
-    ARCH=$(dpkg --print-architecture) || die E_DETECTION 'Unable to detect the package architecture.' 3
-    case "$ARCH" in
-        amd64|arm64) ;;
-        *) die E_ARCH "Unsupported CPU architecture: $ARCH. A 64-bit Ubuntu or Debian installation (amd64 or arm64) is required." 3 ;;
-    esac
+    if [ "$OS_IS_FEDORA" = 1 ]; then
+        # Fedora has no dpkg, and its os-release has no codename to query.
+        command -v dnf >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'dnf was not found. Run this installer in a standard Fedora environment.' 3
+        command -v rpm >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'rpm was not found. Run this installer in a standard Fedora environment.' 3
+        ARCH=$(uname -m) || die E_DETECTION 'Unable to detect the package architecture.' 3
+        case "$ARCH" in
+            x86_64|aarch64) ;;
+            *) die E_ARCH "Unsupported CPU architecture: $ARCH. A 64-bit Fedora installation (x86_64 or aarch64) is required." 3 ;;
+        esac
+    else
+        command -v apt-get >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'apt-get was not found. Run this installer in a standard Ubuntu or Debian environment.' 3
+        command -v dpkg >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'dpkg was not found. Run this installer in a standard Ubuntu or Debian environment.' 3
+        ARCH=$(dpkg --print-architecture) || die E_DETECTION 'Unable to detect the package architecture.' 3
+        case "$ARCH" in
+            amd64|arm64) ;;
+            *) die E_ARCH "Unsupported CPU architecture: $ARCH. A 64-bit Ubuntu or Debian installation (amd64 or arm64) is required." 3 ;;
+        esac
+    fi
     say "Detected: $OS_LABEL / $ARCH → ROS 2 $DISTRO source-build environment"
     if [ "$DISTRO" = rolling ]; then
         say 'Rolling tracks ongoing development; its target platforms and dependencies may change.'
@@ -201,6 +219,29 @@ detect_debian_source() {
     OS_IS_DEBIAN=1
     OS_LABEL="Debian $VERSION_ID ($CODENAME)"
 }
+# Fedora is a source-build-only target: the official ROS 2 RPM repository publishes
+# development tools for Fedora releases, but no ros-<distro>-* metapackages.
+# Targets follow REP-2000: Fedora 43 → Lyrical, and Rolling tracks Lyrical on Fedora 44.
+# Fedora's /etc/os-release has no VERSION_CODENAME, so the release number is the target.
+detect_fedora_source() {
+    case "${VERSION_ID:-}" in
+        43|44) EXPECTED_DISTRO=lyrical ;;
+        42)
+            die E_OS 'Fedora 42 has no supported ROS 2 source-build target. Use Fedora 43 for ROS 2 Lyrical, or Fedora 44 for Rolling and Lyrical. Official instructions: https://docs.ros.org/en/rolling/Installation/Alternatives/Ubuntu-Development-Setup.html' 3 ;;
+        *)
+            die E_OS "Fedora ${VERSION_ID:-unknown} is not supported. Use Fedora 43 for ROS 2 Lyrical, or Fedora 44 for Rolling and Lyrical. Fedora releases newer than 44 have no published ROS 2 repository yet. Official instructions: https://docs.ros.org/en/rolling/Installation/Alternatives/Ubuntu-Development-Setup.html" 3 ;;
+    esac
+    if [ "$DISTRO" = rolling ]; then
+        [ "$VERSION_ID" = 44 ] ||
+            die E_DISTRO "Rolling source setup requires Fedora 44. On Fedora $VERSION_ID, explicitly select --distro $EXPECTED_DISTRO (or GET_ROS2_DISTRO=$EXPECTED_DISTRO)." 3
+    else
+        [ "$DISTRO" = "$EXPECTED_DISTRO" ] ||
+            die E_DISTRO "Use --distro $EXPECTED_DISTRO or GET_ROS2_DISTRO=$EXPECTED_DISTRO on Fedora $VERSION_ID. Rolling is supported only on Fedora 44." 3
+    fi
+    BOOTSTRAP_SHA256=$BOOTSTRAP_SHA256_FEDORA
+    OS_IS_FEDORA=1
+    OS_LABEL="Fedora $VERSION_ID"
+}
 confirm_installation() {
     say 'This is an UNOFFICIAL installer, not an official ROS 2 installer.'
     say 'Provided AS IS, WITHOUT WARRANTY OF ANY KIND.'
@@ -243,7 +284,8 @@ require_privileges() {
 
 cleanup() {
     if [ -n "$WORK_DIR" ]; then
-        rm -f "$WORK_DIR/ros2-apt-source.deb" "$WORK_DIR/bootstrap.sha256" "$WORK_DIR/status" "$WORK_DIR/step.log"
+        rm -f "$WORK_DIR/ros2-apt-source.deb" "$WORK_DIR/ros2-release.rpm" \
+            "$WORK_DIR/bootstrap.sha256" "$WORK_DIR/status" "$WORK_DIR/step.log"
     fi
 }
 
@@ -255,7 +297,12 @@ init_log() {
     STATUS_FILE=$WORK_DIR/status
     (umask 077; : > "$LOG_FILE") || die E_LOG 'Unable to create the log file.'
     trap cleanup 0
-    trap 'die E_INTERRUPTED "Installation was interrupted. Check the log and, if necessary, repair the package state with sudo dpkg --configure -a." 130' INT
+    if [ "${OS_IS_FEDORA:-0}" = 1 ]; then
+        REPAIR_HINT='sudo dnf -y distro-sync'
+    else
+        REPAIR_HINT='sudo dpkg --configure -a'
+    fi
+    trap 'die E_INTERRUPTED "Installation was interrupted. Check the log and, if necessary, repair the package state with '"$REPAIR_HINT"'." 130' INT
     trap 'die E_INTERRUPTED "Installation was interrupted by a termination signal. Check the log." 143' TERM
     trap 'die E_INTERRUPTED "Installation was interrupted by a terminal hangup. Check the log." 129' HUP
     say "Detailed log: $LOG_FILE"
@@ -278,34 +325,34 @@ diagnose_failure() {
     elif matches 'certificate verification failed|certificate verify failed|certificate[[:space:]:].*(not trusted|issuer|expired|not yet valid|problem)|SSL (certificate|peer)|(^|[[:space:]:])TLS([[:space:]:]|v[0-9]).*(error|failed|handshake)|Could not handshake|curl: \((35|60|77)\)'; then
         FAILURE_CODE=E_TLS
         FAILURE_HINT='Unable to verify a TLS certificate. Check the system clock, ca-certificates, and any corporate proxy CA configuration. Do not disable certificate verification.'
-    elif matches 'NO_PUBKEY|EXPKEYSIG|BADSIG|signatures couldn.t be verified|not signed|OpenPGP signature verification failed'; then
+    elif matches 'NO_PUBKEY|EXPKEYSIG|BADSIG|signatures couldn.t be verified|not signed|OpenPGP signature verification failed|GPG check FAILED|not signed by a trusted key'; then
         FAILURE_CODE=E_SIGNATURE
-        FAILURE_HINT='Unable to verify an APT repository signature. Check the repository named in the error and the signing key expiration date. For legacy ROS configuration, see the official migration instructions: https://github.com/ros-infrastructure/ros-apt-source'
+        FAILURE_HINT='Unable to verify a package repository signature. Check the repository named in the error and the signing key expiration date. For legacy ROS configuration, see the official migration instructions: https://github.com/ros-infrastructure/ros-apt-source'
     elif matches 'Conflicting values set for option Signed-By'; then
         FAILURE_CODE=E_REPOSITORY_CONFLICT
         FAILURE_HINT='The same APT repository has conflicting signing key settings. Check /etc/apt/sources.list and /etc/apt/sources.list.d/ for legacy or duplicate ROS entries. This installer does not automatically delete existing configuration.'
-    elif matches 'Could not get lock|Unable to acquire.*lock|is another process using it|Waiting for cache lock'; then
+    elif matches 'Could not get lock|Unable to acquire.*lock|is another process using it|Waiting for cache lock|Waiting for process with PID|Waiting for .*lock|Dnf is exiting'; then
         FAILURE_CODE=E_APT_LOCK
-        FAILURE_HINT='Another APT, dpkg, or automatic update process is running. Wait for it to finish and try again. Do not delete lock files.'
+        FAILURE_HINT='Another APT, dpkg, dnf, or automatic update process is running. Wait for it to finish and try again. Do not delete lock files.'
     elif matches 'dpkg was interrupted'; then
         FAILURE_CODE=E_DPKG_INTERRUPTED
         FAILURE_HINT='A previous package operation was interrupted. Run sudo dpkg --configure -a and retry after it completes.'
-    elif matches 'unmet dependencies|held broken packages|pkgProblemResolver|Unable to correct problems|Broken packages'; then
+    elif matches 'unmet dependencies|held broken packages|pkgProblemResolver|Unable to correct problems|Broken packages|Failed to resolve the transaction|nothing provides|conflicting requests'; then
         FAILURE_CODE=E_DEPENDENCY
-        FAILURE_HINT='Unable to resolve package dependencies. Check apt-mark showhold and the OS updates/security suites. On Ubuntu 24.04, also check noble-updates and noble-backports. Preview a repair with sudo apt-get -s --fix-broken install.'
+        FAILURE_HINT='Unable to resolve package dependencies. Check apt-mark showhold and the OS updates/security suites. On Ubuntu 24.04, also check noble-updates and noble-backports. On Fedora, refresh the indexes with sudo dnf -y makecache. Preview a repair with sudo apt-get -s --fix-broken install or sudo dnf -y distro-sync.'
     elif matches 'Packages need to be removed but remove is disabled'; then
         FAILURE_CODE=E_REMOVAL_REQUIRED
         FAILURE_HINT='Setup stopped because it would remove existing packages. Review the APT output, held packages, and OS updates before retrying.'
-    elif matches 'Unable to locate package|has no installation candidate|does not have a Release file|no longer has a Release file|(^|[[:space:]])404([[:space:]]|$)|curl: \(22\)'; then
+    elif matches 'Unable to locate package|has no installation candidate|does not have a Release file|no longer has a Release file|Unable to find a match|No match for argument|(^|[[:space:]])404([[:space:]]|$)|curl: \(22\)'; then
         FAILURE_CODE=E_REPOSITORY
-        FAILURE_HINT='A package or repository is unavailable. Check the OS/ROS combination, APT sources, and HTTP status. For HTTP 403 or 429, also check proxy or server access limits.'
+        FAILURE_HINT='A package or repository is unavailable. Check the OS/ROS combination, APT sources, DNF repositories, and HTTP status. For HTTP 403 or 429, also check proxy or server access limits.'
     elif matches 'Connection failed|Failed to fetch|Failed to connect|Could not connect|Connection timed out|Connection refused|Network is unreachable|curl: \((5|7|18|28|52|55|56)\)'; then
         FAILURE_CODE=E_NETWORK
         FAILURE_HINT='The download failed. Check your internet connection, firewall, and proxy settings, then try again.'
     elif matches 'Permission denied|are you root|a password is required|not in the sudoers|not allowed to execute|no tty present'; then
         FAILURE_CODE=E_PRIVILEGE
         FAILURE_HINT='Administrator privileges are missing or sudo authentication has expired. Run sudo -v, check your sudo permissions, and try again.'
-    elif matches 'ros2-apt-source[.]deb: FAILED|checksum.*(mismatch|did NOT match)|no properly formatted checksum'; then
+    elif matches 'ros2-apt-source[.]deb: FAILED|ros2-release[.]rpm: FAILED|checksum.*(mismatch|did NOT match)|no properly formatted checksum'; then
         FAILURE_CODE=E_CHECKSUM
         FAILURE_HINT='The downloaded file does not match the expected SHA-256 checksum. It may be corrupted or changed upstream. Installation has stopped. Check the official release and installer updates.'
     elif [ "$STEP_NAME" = 'Initialize rosdep system sources' ] || [ "$STEP_NAME" = 'Update the developer rosdep cache' ]; then
@@ -373,6 +420,16 @@ apt_install() {
         -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install "$@"
 }
 
+dnf_install() {
+    INSTALL_STEP=$1
+    shift
+    run_root "$INSTALL_STEP" dnf -y install "$@"
+}
+
+dnf_makecache() {
+    run_root "$1" dnf -y makecache
+}
+
 setup_repository() {
     if [ "$DRY_RUN" -eq 0 ] &&
         [ "$(dpkg-query -W -f='${db:Status-Status}' ros2-apt-source 2>/dev/null)" = installed ]; then
@@ -401,6 +458,30 @@ setup_repository() {
 }
 
 # A standalone download must include these helpers; no remote shell library is sourced.
+# Fedora gets its repository from the ros2-release RPM published by the same
+# ros-infrastructure/ros-apt-source releases as the Debian and Ubuntu packages.
+# The shipped repo file uses $releasever, so one package covers every supported release.
+setup_repository_fedora() {
+    # The repo file must keep $releasever literal, so the pattern is quoted.
+    # shellcheck disable=SC2016
+    if [ "$DRY_RUN" -eq 0 ] && rpm -q ros2-release >/dev/null 2>&1 &&
+        [ -r /etc/yum.repos.d/ros2.repo ] &&
+        grep -q '^baseurl=http://packages.ros.org/ros2/fedora/\$releasever/\$basearch/$' /etc/yum.repos.d/ros2.repo &&
+        grep -q '^enabled=1$' /etc/yum.repos.d/ros2.repo; then
+        say 'Using the installed ros2-release package for this OS release.'
+        return 0
+    fi
+    BOOTSTRAP_URL=https://github.com/ros-infrastructure/ros-apt-source/releases/download/$BOOTSTRAP_VERSION/ros2-release-$BOOTSTRAP_VERSION-1.fc.noarch.rpm
+    BOOTSTRAP_FILE=${WORK_DIR:-/tmp/get-ros2-source.DRY-RUN}/ros2-release.rpm
+    run 'Download the official repository configuration package' curl --fail --silent --show-error --location \
+        --proto '=https' --proto-redir '=https' --tlsv1.2 --retry 3 \
+        --connect-timeout 15 --max-time 180 --output "$BOOTSTRAP_FILE" "$BOOTSTRAP_URL"
+    if [ "$DRY_RUN" -eq 0 ]; then
+        printf '%s  %s\n' "$BOOTSTRAP_SHA256" "$BOOTSTRAP_FILE" > "$WORK_DIR/bootstrap.sha256" || die E_LOG 'Unable to create the checksum file.'
+    fi
+    run 'Verify the SHA-256 checksum' sha256sum --check "${WORK_DIR:-/tmp/get-ros2-source.DRY-RUN}/bootstrap.sha256"
+    run_root 'Configure the ROS 2 DNF repository and signing keys' dnf -y install "$BOOTSTRAP_FILE"
+}
 select_user() {
     [ "$DRY_RUN" -eq 0 ] || return 0
     TARGET_USER=$(id -un) || die E_USER 'Unable to determine the invoking user.' 4
@@ -436,36 +517,51 @@ prepare_source_environment() {
     # shellcheck disable=SC2016
     run_user 'Check the developer home directory' sh -c \
         'test -d "$HOME" && test -w "$HOME" || { echo "Permission denied: HOME must be an existing writable directory" >&2; exit 1; }'
-    apt_update 'Update the OS package indexes'
-    if [ "$OS_IS_UBUNTU" = 1 ]; then
-        # software-properties-common provides add-apt-repository, which Ubuntu needs for Universe.
-        apt_install 'Install prerequisite packages' ca-certificates curl locales software-properties-common
+    if [ "$OS_IS_FEDORA" = 1 ]; then
+        dnf_makecache 'Update the OS package indexes'
+        # Fedora has no locale-gen; the language pack ships the UTF-8 locales.
+        dnf_install 'Install prerequisite packages' ca-certificates curl glibc-langpack-en
+        setup_repository_fedora
+        dnf_makecache 'Update package indexes including ROS 2'
     else
-        apt_install 'Install prerequisite packages' ca-certificates curl locales
+        apt_update 'Update the OS package indexes'
+        if [ "$OS_IS_UBUNTU" = 1 ]; then
+            # software-properties-common provides add-apt-repository, which Ubuntu needs for Universe.
+            apt_install 'Install prerequisite packages' ca-certificates curl locales software-properties-common
+        else
+            apt_install 'Install prerequisite packages' ca-certificates curl locales
+        fi
+        if [ "$OS_IS_DEBIAN" = 1 ]; then
+            # Debian's locale-gen reads /etc/locale.gen only and ignores command-line locales.
+            run_root 'Enable the UTF-8 locale in the locale list' sh -c \
+                'grep -q "^en_US.UTF-8 " /etc/locale.gen || printf "en_US.UTF-8 UTF-8\n" >> /etc/locale.gen'
+            run_root 'Generate the UTF-8 locale' locale-gen
+        else
+            run_root 'Generate the UTF-8 locale' locale-gen en_US.UTF-8
+        fi
+        # Keep setup diagnostics in C; the printed build steps activate the generated locale.
+        if [ "$OS_IS_UBUNTU" = 1 ]; then
+            run_root 'Enable Ubuntu Universe' add-apt-repository --yes --no-update universe
+        fi
+        setup_repository
+        apt_update 'Update package indexes including ROS 2'
     fi
-    if [ "$OS_IS_DEBIAN" = 1 ]; then
-        # Debian's locale-gen reads /etc/locale.gen only and ignores command-line locales.
-        run_root 'Enable the UTF-8 locale in the locale list' sh -c \
-            'grep -q "^en_US.UTF-8 " /etc/locale.gen || printf "en_US.UTF-8 UTF-8\n" >> /etc/locale.gen'
-        run_root 'Generate the UTF-8 locale' locale-gen
-    else
-        run_root 'Generate the UTF-8 locale' locale-gen en_US.UTF-8
-    fi
-    # Keep setup diagnostics in C; the printed build steps activate the generated locale.
-    if [ "$OS_IS_UBUNTU" = 1 ]; then
-        run_root 'Enable Ubuntu Universe' add-apt-repository --yes --no-update universe
-    fi
-    setup_repository
-    apt_update 'Update package indexes including ROS 2'
     if [ "$OS_IS_DEBIAN" = 1 ]; then
         say 'Debian is a source-only target: the official ROS 2 repository publishes development tools, not ros-<distro>-* packages.'
     fi
-    if [ "$DISTRO" = humble ]; then
+    if [ "$OS_IS_FEDORA" = 1 ]; then
+        say 'Fedora is a source-only target: the official ROS 2 repository publishes development tools, not ros-<distro>-* packages.'
+    fi
+    if [ "$DISTRO" = humble ] && [ "$OS_IS_FEDORA" != 1 ]; then
         apt_install 'Upgrade systemd and udev packages on Ubuntu 22.04' \
             --only-upgrade systemd systemd-sysv udev libudev1 libsystemd0
     fi
     # Follow each distribution's official source-build prerequisites.
-    set -- build-essential cmake git python3-pip python3-pytest-cov ros-dev-tools
+    if [ "$OS_IS_FEDORA" = 1 ]; then
+        set -- cmake git python3-pip python3-pytest-cov ros-dev-tools
+    else
+        set -- build-essential cmake git python3-pip python3-pytest-cov ros-dev-tools
+    fi
     case "$DISTRO" in
         humble)
             set -- "$@" python3-flake8-docstrings python3-flake8-blind-except \
@@ -474,12 +570,20 @@ prepare_source_environment() {
                 python3-pytest-repeat python3-pytest-rerunfailures ;;
         jazzy|lyrical|rolling)
             set -- "$@" python3-mypy python3-pytest python3-pytest-mock python3-pytest-repeat \
-                python3-pytest-rerunfailures python3-pytest-runner python3-pytest-timeout
+                python3-pytest-rerunfailures python3-pytest-timeout
+            # Fedora 44 retired the deprecated pytest-runner package; Fedora 43 still publishes it.
+            if [ "$OS_IS_FEDORA" != 1 ] || [ "$VERSION_ID" != 44 ]; then
+                set -- "$@" python3-pytest-runner
+            fi
             if [ "$DISTRO" = jazzy ]; then
                 set -- "$@" python3-flake8-blind-except python3-flake8-class-newline python3-flake8-deprecated
             fi ;;
     esac
-    apt_install "Install development tools for ROS 2 $DISTRO source builds" "$@"
+    if [ "$OS_IS_FEDORA" = 1 ]; then
+        dnf_install "Install development tools for ROS 2 $DISTRO source builds" "$@"
+    else
+        apt_install "Install development tools for ROS 2 $DISTRO source builds" "$@"
+    fi
     # shellcheck disable=SC2016
     run_user 'Verify the source-build tools' sh -c \
         'for tool in cc c++ cmake git rosdep vcs colcon; do command -v "$tool" || exit 1; done; rosdep --version && vcs --version && colcon --help'

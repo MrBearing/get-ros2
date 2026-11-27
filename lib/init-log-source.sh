@@ -6,7 +6,12 @@ init_log() {
     STATUS_FILE=$WORK_DIR/status
     (umask 077; : > "$LOG_FILE") || die E_LOG 'Unable to create the log file.'
     trap cleanup 0
-    trap 'die E_INTERRUPTED "Installation was interrupted. Check the log and, if necessary, repair the package state with sudo dpkg --configure -a." 130' INT
+    if [ "${OS_IS_FEDORA:-0}" = 1 ]; then
+        REPAIR_HINT='sudo dnf -y distro-sync'
+    else
+        REPAIR_HINT='sudo dpkg --configure -a'
+    fi
+    trap 'die E_INTERRUPTED "Installation was interrupted. Check the log and, if necessary, repair the package state with '"$REPAIR_HINT"'." 130' INT
     trap 'die E_INTERRUPTED "Installation was interrupted by a termination signal. Check the log." 143' TERM
     trap 'die E_INTERRUPTED "Installation was interrupted by a terminal hangup. Check the log." 129' HUP
     say "Detailed log: $LOG_FILE"

@@ -4,3 +4,7 @@ dnf_install() {
     run_root "$INSTALL_STEP" dnf -y install "$@"
 }
 
+dnf_makecache() {
+    run_root "$1" dnf -y makecache
+}
+
