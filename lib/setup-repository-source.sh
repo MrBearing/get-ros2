@@ -7,11 +7,11 @@ setup_repository() {
                 if [ -r /etc/apt/sources.list.d/ros2.sources ] &&
                     grep -Eq "^Suites:[[:space:]]+${CODENAME}[[:space:]]*$" /etc/apt/sources.list.d/ros2.sources &&
                     ! grep -Eiq '^Enabled:[[:space:]]+no[[:space:]]*$' /etc/apt/sources.list.d/ros2.sources; then
-                    say 'Using the installed ros2-apt-source package for this Ubuntu release.'
+                    say 'Using the installed ros2-apt-source package for this OS release.'
                     return 0
                 fi ;;
         esac
-        say 'Refreshing the ROS 2 repository configuration for this Ubuntu release.'
+        say 'Refreshing the ROS 2 repository configuration for this OS release.'
     fi
     BOOTSTRAP_URL=https://github.com/ros-infrastructure/ros-apt-source/releases/download/$BOOTSTRAP_VERSION/ros2-apt-source_$BOOTSTRAP_VERSION.${CODENAME}_all.deb
     BOOTSTRAP_FILE=${WORK_DIR:-/tmp/get-ros2-source.DRY-RUN}/ros2-apt-source.deb

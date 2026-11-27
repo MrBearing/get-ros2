@@ -38,6 +38,11 @@ USE_SUDO=0
 WORK_DIR=
 LOG_FILE=
 BOOTSTRAP_VERSION=1.3.0
+OS_IS_UBUNTU=0
+OS_IS_DEBIAN=0
+# Repository configuration package shipped by ros-infrastructure/ros-apt-source.
+BOOTSTRAP_SHA256_DEBIAN_BOOKWORM=d5fdc7050221ab0983a4faf572590fca265c3ffd3f23650fff7a0d62297d81d7
+BOOTSTRAP_SHA256_DEBIAN_TRIXIE=1339b4eb887d81aa561dd56e6e047685765492e383e29ff4bc2f8cff3c6506ed
 
 say() { printf '[%s] %s\n' "$PROGRAM" "$*"; }
 
@@ -51,7 +56,7 @@ die() {
 
 usage() {
     cat <<'USAGE'
-ROS 2 source-build environment setup — Ubuntu LTS (amd64 / arm64)
+ROS 2 source-build environment setup — Ubuntu LTS and Debian (amd64 / arm64)
 This is an UNOFFICIAL installer, not an official ROS 2 installer.
 Provided AS IS, WITHOUT WARRANTY OF ANY KIND.
 
@@ -75,6 +80,9 @@ Example on Ubuntu 24.04:
 
 Supported: Ubuntu 26.04 → Rolling (default) or Lyrical
            Ubuntu 22.04 → Humble / 24.04 → Jazzy (explicit --distro or GET_ROS2_DISTRO required)
+           Debian 13 (trixie) → Rolling (default) or Lyrical
+           Debian 12 (bookworm) → Jazzy (explicit --distro or GET_ROS2_DISTRO required)
+Debian targets are source-only: the official ROS 2 repository publishes no Debian binary packages.
 Rolling's target platforms and dependencies may change over time.
 USAGE
 }
@@ -114,7 +122,29 @@ detect_platform() {
     ID='' VERSION_ID='' VERSION_CODENAME='' UBUNTU_CODENAME='' PRETTY_NAME=''
     # shellcheck disable=SC1091
     . /etc/os-release
-    [ "$ID" = ubuntu ] || die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. This installer uses official Ubuntu LTS deb packages and does not support Debian, RHEL-based distributions, or Ubuntu derivatives. Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3
+    case "$ID" in
+        ubuntu) detect_ubuntu_source ;;
+        debian) detect_debian_source ;;
+        *)
+            die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. This installer supports Ubuntu LTS and Debian for source builds, and does not support RHEL-based distributions, Linux Mint, or other derivatives. Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3 ;;
+    esac
+    command -v apt-get >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'apt-get was not found. Run this installer in a standard Ubuntu or Debian environment.' 3
+    command -v dpkg >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'dpkg was not found. Run this installer in a standard Ubuntu or Debian environment.' 3
+    ARCH=$(dpkg --print-architecture) || die E_DETECTION 'Unable to detect the package architecture.' 3
+    case "$ARCH" in
+        amd64|arm64) ;;
+        *) die E_ARCH "Unsupported CPU architecture: $ARCH. A 64-bit Ubuntu or Debian installation (amd64 or arm64) is required." 3 ;;
+    esac
+    say "Detected: $OS_LABEL / $ARCH → ROS 2 $DISTRO source-build environment"
+    if [ "$DISTRO" = rolling ]; then
+        say 'Rolling tracks ongoing development; its target platforms and dependencies may change.'
+    fi
+    if [ -n "${ROS_DISTRO:-}${AMENT_PREFIX_PATH:-}${CMAKE_PREFIX_PATH:-}" ]; then
+        say 'Note: an existing build environment is loaded. Use a fresh shell without any ROS installation sourced when building ROS 2.'
+    fi
+}
+
+detect_ubuntu_source() {
     case "$VERSION_ID" in
         22.04)
             EXPECTED_DISTRO=humble; CODENAME=jammy
@@ -138,22 +168,39 @@ detect_platform() {
         [ "$DISTRO" = "$EXPECTED_DISTRO" ] ||
             die E_DISTRO "Use --distro $EXPECTED_DISTRO or GET_ROS2_DISTRO=$EXPECTED_DISTRO on Ubuntu $VERSION_ID. Rolling is supported only on Ubuntu 26.04." 3
     fi
-    command -v apt-get >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'apt-get was not found. Run this installer in a standard Ubuntu environment.' 3
-    command -v dpkg >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'dpkg was not found. Run this installer in a standard Ubuntu environment.' 3
-    ARCH=$(dpkg --print-architecture) || die E_DETECTION 'Unable to detect the package architecture.' 3
-    case "$ARCH" in
-        amd64|arm64) ;;
-        *) die E_ARCH "Unsupported CPU architecture: $ARCH. A 64-bit Ubuntu installation (amd64 or arm64) is required." 3 ;;
-    esac
-    say "Detected: Ubuntu $VERSION_ID ($CODENAME) / $ARCH → ROS 2 $DISTRO source-build environment"
-    if [ "$DISTRO" = rolling ]; then
-        say 'Rolling tracks ongoing development; its target platforms and dependencies may change.'
-    fi
-    if [ -n "${ROS_DISTRO:-}${AMENT_PREFIX_PATH:-}${CMAKE_PREFIX_PATH:-}" ]; then
-        say 'Note: an existing build environment is loaded. Use a fresh shell without any ROS installation sourced when building ROS 2.'
-    fi
+    OS_IS_UBUNTU=1
+    OS_LABEL="Ubuntu $VERSION_ID ($CODENAME)"
 }
-
+# Debian is a source-build-only target: the official ROS 2 apt repository publishes
+# development tools for Debian codenames, but no ros-<distro>-* metapackages.
+# Targets follow REP-2000: Debian 12 (bookworm) → Jazzy, Debian 13 (trixie) → Lyrical,
+# and Rolling tracks Lyrical.
+detect_debian_source() {
+    case "${VERSION_CODENAME:-}" in
+        bookworm)
+            EXPECTED_DISTRO=jazzy; CODENAME=bookworm; DEBIAN_MAJOR=12
+            BOOTSTRAP_SHA256=$BOOTSTRAP_SHA256_DEBIAN_BOOKWORM ;;
+        trixie)
+            EXPECTED_DISTRO=lyrical; CODENAME=trixie; DEBIAN_MAJOR=13
+            BOOTSTRAP_SHA256=$BOOTSTRAP_SHA256_DEBIAN_TRIXIE ;;
+        bullseye|buster)
+            die E_OS "Debian $VERSION_CODENAME has no supported ROS 2 source-build target. Use Debian 12 (bookworm) for Jazzy, or Debian 13 (trixie) for Rolling and Lyrical. Official instructions: https://docs.ros.org/en/rolling/Installation/Alternatives/Ubuntu-Development-Setup.html" 3 ;;
+        *)
+            die E_OS "Debian ${VERSION_CODENAME:-unknown} is not supported. Use Debian 12 (bookworm) for ROS 2 Jazzy, or Debian 13 (trixie) for Rolling and Lyrical. Official instructions: https://docs.ros.org/en/rolling/Installation/Alternatives/Ubuntu-Development-Setup.html" 3 ;;
+    esac
+    RELEASE_CODENAME=$VERSION_CODENAME
+    [ "$VERSION_ID" = "$DEBIAN_MAJOR" ] ||
+        die E_OS "The OS version and codename do not match: ${VERSION_ID:-unknown} / $RELEASE_CODENAME. Check the state of your OS upgrade." 3
+    if [ "$DISTRO" = rolling ]; then
+        [ "$CODENAME" = trixie ] ||
+            die E_DISTRO "Rolling source setup requires Debian 13 (trixie). On Debian $CODENAME, explicitly select --distro $EXPECTED_DISTRO (or GET_ROS2_DISTRO=$EXPECTED_DISTRO)." 3
+    else
+        [ "$DISTRO" = "$EXPECTED_DISTRO" ] ||
+            die E_DISTRO "Use --distro $EXPECTED_DISTRO or GET_ROS2_DISTRO=$EXPECTED_DISTRO on Debian $CODENAME. Rolling is supported only on Debian 13 (trixie)." 3
+    fi
+    OS_IS_DEBIAN=1
+    OS_LABEL="Debian $VERSION_ID ($CODENAME)"
+}
 confirm_installation() {
     say 'This is an UNOFFICIAL installer, not an official ROS 2 installer.'
     say 'Provided AS IS, WITHOUT WARRANTY OF ANY KIND.'
@@ -245,10 +292,10 @@ diagnose_failure() {
         FAILURE_HINT='A previous package operation was interrupted. Run sudo dpkg --configure -a and retry after it completes.'
     elif matches 'unmet dependencies|held broken packages|pkgProblemResolver|Unable to correct problems|Broken packages'; then
         FAILURE_CODE=E_DEPENDENCY
-        FAILURE_HINT='Unable to resolve package dependencies. Check apt-mark showhold and the APT updates/security suites. On Ubuntu 24.04, also check noble-updates and noble-backports. Preview a repair with sudo apt-get -s --fix-broken install.'
+        FAILURE_HINT='Unable to resolve package dependencies. Check apt-mark showhold and the OS updates/security suites. On Ubuntu 24.04, also check noble-updates and noble-backports. Preview a repair with sudo apt-get -s --fix-broken install.'
     elif matches 'Packages need to be removed but remove is disabled'; then
         FAILURE_CODE=E_REMOVAL_REQUIRED
-        FAILURE_HINT='Setup stopped because it would remove existing packages. Review the APT output, held packages, and Ubuntu updates before retrying.'
+        FAILURE_HINT='Setup stopped because it would remove existing packages. Review the APT output, held packages, and OS updates before retrying.'
     elif matches 'Unable to locate package|has no installation candidate|does not have a Release file|no longer has a Release file|(^|[[:space:]])404([[:space:]]|$)|curl: \(22\)'; then
         FAILURE_CODE=E_REPOSITORY
         FAILURE_HINT='A package or repository is unavailable. Check the OS/ROS combination, APT sources, and HTTP status. For HTTP 403 or 429, also check proxy or server access limits.'
@@ -335,11 +382,11 @@ setup_repository() {
                 if [ -r /etc/apt/sources.list.d/ros2.sources ] &&
                     grep -Eq "^Suites:[[:space:]]+${CODENAME}[[:space:]]*$" /etc/apt/sources.list.d/ros2.sources &&
                     ! grep -Eiq '^Enabled:[[:space:]]+no[[:space:]]*$' /etc/apt/sources.list.d/ros2.sources; then
-                    say 'Using the installed ros2-apt-source package for this Ubuntu release.'
+                    say 'Using the installed ros2-apt-source package for this OS release.'
                     return 0
                 fi ;;
         esac
-        say 'Refreshing the ROS 2 repository configuration for this Ubuntu release.'
+        say 'Refreshing the ROS 2 repository configuration for this OS release.'
     fi
     BOOTSTRAP_URL=https://github.com/ros-infrastructure/ros-apt-source/releases/download/$BOOTSTRAP_VERSION/ros2-apt-source_$BOOTSTRAP_VERSION.${CODENAME}_all.deb
     BOOTSTRAP_FILE=${WORK_DIR:-/tmp/get-ros2-source.DRY-RUN}/ros2-apt-source.deb
@@ -389,18 +436,35 @@ prepare_source_environment() {
     # shellcheck disable=SC2016
     run_user 'Check the developer home directory' sh -c \
         'test -d "$HOME" && test -w "$HOME" || { echo "Permission denied: HOME must be an existing writable directory" >&2; exit 1; }'
-    apt_update 'Update Ubuntu package indexes'
-    apt_install 'Install prerequisite packages' ca-certificates curl locales software-properties-common
-    run_root 'Generate the UTF-8 locale' locale-gen en_US.UTF-8
+    apt_update 'Update the OS package indexes'
+    if [ "$OS_IS_UBUNTU" = 1 ]; then
+        # software-properties-common provides add-apt-repository, which Ubuntu needs for Universe.
+        apt_install 'Install prerequisite packages' ca-certificates curl locales software-properties-common
+    else
+        apt_install 'Install prerequisite packages' ca-certificates curl locales
+    fi
+    if [ "$OS_IS_DEBIAN" = 1 ]; then
+        # Debian's locale-gen reads /etc/locale.gen only and ignores command-line locales.
+        run_root 'Enable the UTF-8 locale in the locale list' sh -c \
+            'grep -q "^en_US.UTF-8 " /etc/locale.gen || printf "en_US.UTF-8 UTF-8\n" >> /etc/locale.gen'
+        run_root 'Generate the UTF-8 locale' locale-gen
+    else
+        run_root 'Generate the UTF-8 locale' locale-gen en_US.UTF-8
+    fi
     # Keep setup diagnostics in C; the printed build steps activate the generated locale.
-    run_root 'Enable Ubuntu Universe' add-apt-repository --yes --no-update universe
+    if [ "$OS_IS_UBUNTU" = 1 ]; then
+        run_root 'Enable Ubuntu Universe' add-apt-repository --yes --no-update universe
+    fi
     setup_repository
     apt_update 'Update package indexes including ROS 2'
+    if [ "$OS_IS_DEBIAN" = 1 ]; then
+        say 'Debian is a source-only target: the official ROS 2 repository publishes development tools, not ros-<distro>-* packages.'
+    fi
     if [ "$DISTRO" = humble ]; then
         apt_install 'Upgrade systemd and udev packages on Ubuntu 22.04' \
             --only-upgrade systemd systemd-sysv udev libudev1 libsystemd0
     fi
-    # Follow each distribution's official Ubuntu source-build prerequisites.
+    # Follow each distribution's official source-build prerequisites.
     set -- build-essential cmake git python3-pip python3-pytest-cov ros-dev-tools
     case "$DISTRO" in
         humble)
@@ -434,7 +498,7 @@ next_steps() {
         lyrical|rolling) SKIP_KEYS='fastcdr rti-connext-dds-7.7.0 urdfdom_headers' ;;
     esac
     say 'Next steps (not executed): use a fresh shell without any ROS installation sourced.'
-    say 'Run as your normal user in a NEW workspace. Keep Ubuntu packages up to date.'
+    say 'Run as your normal user in a NEW workspace. Keep your OS packages up to date.'
     cat <<STEPS
 
 export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8

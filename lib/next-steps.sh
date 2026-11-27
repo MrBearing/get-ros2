@@ -5,7 +5,7 @@ next_steps() {
         lyrical|rolling) SKIP_KEYS='fastcdr rti-connext-dds-7.7.0 urdfdom_headers' ;;
     esac
     say 'Next steps (not executed): use a fresh shell without any ROS installation sourced.'
-    say 'Run as your normal user in a NEW workspace. Keep Ubuntu packages up to date.'
+    say 'Run as your normal user in a NEW workspace. Keep your OS packages up to date.'
     cat <<STEPS
 
 export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8

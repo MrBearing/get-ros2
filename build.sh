@@ -58,6 +58,8 @@ say-die.sh
 usage-source.sh
 parse-args-source.sh
 detect-platform-source.sh
+detect-ubuntu-source.sh
+detect-debian-source.sh
 confirm-source.sh
 privileges.sh
 cleanup-source.sh
