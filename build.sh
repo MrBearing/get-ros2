@@ -36,65 +36,71 @@ fi
 
 # Fragment order for each generated script. Shared fragments are reused verbatim;
 # OS-specific and script-specific logic lives in its own fragment.
-install_fragments='header.sh
-globals-install.sh
+#
+# The directories group the fragments by role, not by build order: core/ is the
+# shared shell toolkit, bootstrap/ is everything needed to reach a working ROS 2
+# repository, and features/ is what installs and verifies ROS 2 itself. The order
+# below is what the published script runs in, and stays fixed so the output is
+# reproducible.
+install_fragments='core/header.sh
+features/globals-install.sh
 generated/platform-table.sh
 generated/bootstrap-table.sh
 generated/distro-table.sh
 generated/profile-table.sh
-say-die.sh
-usage-install.sh
-parse-args-install.sh
-detect-platform-install.sh
-detect-ubuntu.sh
-detect-rhel.sh
-report-platform.sh
-confirm-install.sh
-privileges.sh
-cleanup.sh
-init-log.sh
-matches.sh
-diagnose.sh
-run.sh
-apt.sh
-dnf.sh
-enable-rhel-repositories.sh
-setup-repository-apt.sh
-setup-repository-rhel.sh
-refresh-rhel-indexes.sh
-verify-ros.sh
-install-ros.sh
-install-ros-rhel.sh
-main-install.sh'
+core/say-die.sh
+bootstrap/usage-install.sh
+bootstrap/parse-args-install.sh
+bootstrap/detect-platform-install.sh
+bootstrap/detect-ubuntu.sh
+bootstrap/detect-rhel.sh
+bootstrap/report-platform.sh
+bootstrap/confirm-install.sh
+core/privileges.sh
+core/cleanup.sh
+core/init-log.sh
+core/matches.sh
+core/diagnose.sh
+core/run.sh
+core/apt.sh
+core/dnf.sh
+bootstrap/enable-rhel-repositories.sh
+bootstrap/setup-repository-apt.sh
+bootstrap/setup-repository-rhel.sh
+bootstrap/refresh-rhel-indexes.sh
+features/verify-ros.sh
+features/install-ros.sh
+features/install-ros-rhel.sh
+features/main-install.sh'
 
-source_fragments='header.sh
-globals-source.sh
+source_fragments='core/header.sh
+features/globals-source.sh
 generated/platform-table.sh
 generated/bootstrap-table.sh
 generated/distro-table.sh
-say-die.sh
-usage-source.sh
-parse-args-source.sh
-detect-platform-source.sh
-detect-ubuntu-source.sh
-detect-debian-source.sh
-detect-fedora-source.sh
-confirm-source.sh
-privileges.sh
-cleanup-source.sh
-init-log-source.sh
-matches.sh
-diagnose-source.sh
-run.sh
-apt.sh
-dnf.sh
-setup-repository-source.sh
-setup-repository-fedora.sh
-select-user.sh
-run-user.sh
-prepare-source-environment.sh
-next-steps.sh
-main-source.sh'
+core/say-die.sh
+bootstrap/usage-source.sh
+bootstrap/parse-args-source.sh
+bootstrap/detect-platform-source.sh
+bootstrap/detect-ubuntu-source.sh
+bootstrap/detect-debian-source.sh
+bootstrap/detect-fedora-source.sh
+bootstrap/confirm-source.sh
+core/privileges.sh
+core/cleanup-source.sh
+core/init-log-source.sh
+core/matches.sh
+core/diagnose-source.sh
+core/run.sh
+core/apt.sh
+core/dnf.sh
+bootstrap/setup-repository-source.sh
+bootstrap/setup-repository-fedora.sh
+bootstrap/select-user.sh
+bootstrap/run-user.sh
+bootstrap/prepare-source-environment.sh
+features/next-steps.sh
+features/main-source.sh'
 
 # Compare two files without GNU extensions: cksum is POSIX and present on every
 # supported OS, while cmp ships in diffutils and is absent from RHEL base images.

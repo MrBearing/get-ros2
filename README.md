@@ -331,10 +331,13 @@ On RHEL-family systems, `E_DEPENDENCY` also reports the exact packages that no e
 ## Repository layout
 
 `install.sh` and `setup-source.sh` are generated artifacts, so the published scripts stay
-self-contained and no remote shell library is sourced at runtime. Their sources live in `lib/`:
-shared helpers (`header.sh`, `say-die.sh`, `privileges.sh`, `run.sh`, `apt.sh`, …) are reused
-verbatim by both scripts, while OS-specific and script-specific logic lives in its own fragment
-(`detect-rhel.sh`, `diagnose.sh`, `prepare-source-environment.sh`, …).
+self-contained and no remote shell library is sourced at runtime. Their sources live in `lib/`,
+grouped by role: `core/` holds the shared shell toolkit (`header.sh`, `say-die.sh`,
+`privileges.sh`, `run.sh`, `apt.sh`, …) that both scripts reuse verbatim, `bootstrap/` holds
+everything needed to reach a working ROS 2 repository (`detect-rhel.sh`, `usage-install.sh`,
+`setup-repository-source.sh`, …), and `features/` holds what installs and verifies ROS 2
+(`install-ros.sh`, `verify-ros.sh`, `next-steps.sh`, …). `build.sh` lists the fragments in the
+order each script runs them, so the grouping documents the code without changing behaviour.
 
 The OS support tables are data, not code. Humans edit them in `data/*.toml`
 (`platforms.toml`, `distros.toml`, `bootstrap.toml`, `profiles.toml`), and

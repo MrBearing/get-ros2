@@ -72,17 +72,17 @@ cp "$root/install.sh" "$sandbox/install.sh"
 if [ "$can_generate" -eq 0 ]; then
     skip 'a missing fragment fails without mutating the published scripts'
 else
-mv "$sandbox/lib/report-platform.sh" "$sandbox/hidden.sh"
+mv "$sandbox/lib/bootstrap/report-platform.sh" "$sandbox/hidden.sh"
 status=0
 output=$(sh "$sandbox/build.sh" 2>&1) || status=$?
 [ "$status" -eq 1 ] || fail "a missing fragment must fail (got $status)"
-printf '%s\n' "$output" | grep -q 'Missing fragment: lib/report-platform.sh'
+printf '%s\n' "$output" | grep -q 'Missing fragment: lib/bootstrap/report-platform.sh'
 same_file "$sandbox/install.sh" "$root/install.sh" && same_file "$sandbox/setup-source.sh" "$root/setup-source.sh"
 for leftover in "$sandbox"/tmp/get-ros2-build.*; do
     [ -e "$leftover" ] && fail 'temporary files must be removed'
 done
 pass 'a missing fragment fails without mutating the published scripts'
-mv "$sandbox/hidden.sh" "$sandbox/lib/report-platform.sh"
+mv "$sandbox/hidden.sh" "$sandbox/lib/bootstrap/report-platform.sh"
 fi
 
 # 6. Shared behaviour is reused verbatim, not duplicated per script. Editing a
@@ -94,7 +94,7 @@ if [ "$can_generate" -eq 0 ]; then
 else
 mkdir -p "$sandbox/shared"
 cp -R "$root/lib" "$root/data" "$root/tools" "$root/build.sh" "$root/install.sh" "$root/setup-source.sh" "$sandbox/shared/"
-printf '\nsay_shared_probe() { :; }\n' >> "$sandbox/shared/lib/say-die.sh"
+printf '\nsay_shared_probe() { :; }\n' >> "$sandbox/shared/lib/core/say-die.sh"
 sh "$sandbox/shared/build.sh" > /dev/null
 same_file "$sandbox/shared/install.sh" "$root/install.sh" && fail 'a shared fragment must affect install.sh'
 same_file "$sandbox/shared/setup-source.sh" "$root/setup-source.sh" && fail 'a shared fragment must affect setup-source.sh'
@@ -102,16 +102,17 @@ pass 'shared fragments are reused by both scripts'
 
 mkdir -p "$sandbox/only"
 cp -R "$root/lib" "$root/data" "$root/tools" "$root/build.sh" "$root/install.sh" "$root/setup-source.sh" "$sandbox/only/"
-printf '\ninstall_only_probe() { :; }\n' >> "$sandbox/only/lib/diagnose.sh"
+printf '\ninstall_only_probe() { :; }\n' >> "$sandbox/only/lib/core/diagnose.sh"
 sh "$sandbox/only/build.sh" > /dev/null
-same_file "$sandbox/only/install.sh" "$root/install.sh" && fail 'lib/diagnose.sh must affect install.sh'
+same_file "$sandbox/only/install.sh" "$root/install.sh" && fail 'lib/core/diagnose.sh must affect install.sh'
 same_file "$sandbox/only/setup-source.sh" "$root/setup-source.sh" ||
-    fail 'lib/diagnose.sh must not affect setup-source.sh'
+    fail 'lib/core/diagnose.sh must not affect setup-source.sh'
 pass 'diagnostics stay scoped to the script that owns them'
 fi
 
-# 7. Every fragment is referenced by at least one script.
-for fragment in "$sandbox"/lib/*.sh "$sandbox"/lib/generated/*.sh; do
+# 7. Every fragment is referenced by at least one script. Fragments live in
+# role directories, so enumerate them recursively rather than by glob.
+find "$sandbox/lib" -name '*.sh' -print | sort | while IFS= read -r fragment; do
     name=$(basename "$fragment")
     grep -q "$name" "$sandbox/build.sh" || fail "lib/$name is not part of any generated script"
 done
