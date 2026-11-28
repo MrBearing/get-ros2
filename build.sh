@@ -55,6 +55,7 @@ bootstrap/detect-platform-install.sh
 bootstrap/detect-ubuntu.sh
 bootstrap/detect-rhel.sh
 bootstrap/report-platform.sh
+bootstrap/preflight.sh
 bootstrap/confirm-install.sh
 core/privileges.sh
 core/cleanup.sh

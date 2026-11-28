@@ -69,6 +69,16 @@ case "$name" in
             echo 'ros2-release-1.3.0-1.el.noarch'
         fi ;;
     crb) echo 'mock crb enabled' ;;
+    df)
+        # The preflight reads field 4 of the second line of df -k and df -i.
+        printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n'
+        case "$*" in
+            *-i*) printf 'overlay 1000000 100 %s 1%% /\n' "$MOCK_DF_INODES" ;;
+            *-k*) printf 'overlay 1000000 100 %s 1%% /\n' "$MOCK_DF_KB" ;;
+        esac ;;
+    flock)
+        [[ "$MOCK_LOCK_HELD" == 1 ]] && exit 1
+        exit 0 ;;
     ros2)
         [[ "$*" == --help && -z "${ROS_DISTRO:-}" ]]
         echo 'usage: ros2' ;;

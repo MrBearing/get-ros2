@@ -22,7 +22,7 @@ set stream [open "$root/calls" r]
 set calls [read $stream]
 close $stream
 foreach call [split [string trim $calls] "\n"] {
-    if {![regexp {^(uname|dpkg) } $call]} {
+    if {![regexp {^(uname|dpkg|df|flock) } $call]} {
         puts stderr "Command ran before consent: $call"
         exit 1
     }

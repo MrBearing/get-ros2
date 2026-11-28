@@ -4,6 +4,7 @@ main() {
     LC_ALL=C
     export LC_ALL
     detect_platform
+    preflight
     confirm_installation
     require_privileges
     init_log

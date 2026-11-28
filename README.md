@@ -41,6 +41,8 @@ curl -fsSL https://get-ros2.com/install.sh -o install.sh && sh install.sh
 
 Before making changes, the installer states that it is UNOFFICIAL and provided WITHOUT WARRANTY, then asks whether to continue. Enter `y` or `yes` to proceed. An empty answer, a negative answer, or end of input cancels installation. Confirmation is read from the controlling terminal, so it also works with `curl | sh`. If no terminal is available, installation stops unless you explicitly pass `--yes`. A dry run displays the notice without asking for confirmation.
 
+Before the confirmation prompt, the installer runs read-only preflight checks on the detected system: free disk space and free inodes on the filesystems holding `/var` and `/opt`, package locks held by APT, dpkg, or DNF, and an interrupted dpkg state. A failure stops the installer with `E_DISK`, `E_APT_LOCK`, or `E_DPKG_INTERRUPTED` before it asks for consent, so a full disk or a busy package manager never consumes your answer. Preflight also prints a note when ROS 2 for the detected distribution is already present under `/opt/ros`. Preflight makes no changes and runs during a dry run too.
+
 To run a local copy:
 
 ```sh
@@ -316,11 +318,11 @@ External commands run with `LC_ALL=C`. The installer examines the failed step's 
 | `E_TLS` | Certificate, system clock, or proxy CA issue |
 | `E_SIGNATURE` | Missing or expired repository signing keys |
 | `E_REPOSITORY_CONFLICT` | Duplicate legacy ROS repositories or conflicting Signed-By settings |
-| `E_APT_LOCK` | Another APT, dpkg, or DNF process is running; wait for it to finish |
-| `E_DPKG_INTERRUPTED` | Resolve an interrupted operation with `sudo dpkg --configure -a` |
+| `E_APT_LOCK` | Another APT, dpkg, or DNF process is running; wait for it to finish. Preflight detects a held lock before confirmation |
+| `E_DPKG_INTERRUPTED` | Resolve an interrupted operation with `sudo dpkg --configure -a`. Preflight detects it before confirmation |
 | `E_DEPENDENCY` / `E_REMOVAL_REQUIRED` | Dependency conflicts, held packages, missing updates, or required removals |
 | `E_REPOSITORY` | Missing packages, HTTP errors, missing Release files, or no DNF match |
-| `E_DISK` / `E_READ_ONLY` | Insufficient disk space or inodes, or a read-only filesystem |
+| `E_DISK` / `E_READ_ONLY` | Insufficient disk space or inodes, or a read-only filesystem. Preflight checks space and inodes before confirmation |
 | `E_CHECKSUM` | SHA-256 mismatch for the repository configuration package |
 | `E_LOG` / `E_COMMAND` / `E_INTERRUPTED` | Log failure, unclassified command failure, or interruption |
 

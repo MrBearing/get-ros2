@@ -16,11 +16,15 @@ case "$name:$*" in
     uname:-s) echo Linux ;;
     uname:-m) case $TEST_ENV_ARCH in amd64) echo x86_64 ;; arm64) echo aarch64 ;; esac ;;
     dpkg:--print-architecture) echo "$TEST_ENV_ARCH" ;;
+    df:*)
+        printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n'
+        printf 'overlay 1000000 100 99999900 1%% /\n' ;;
+    flock:*) exit 0 ;;
     *) echo 'Unexpected command: environment tests must not modify the system.' >&2; exit 99 ;;
 esac
 MOCK
 chmod +x "$root/bin/mock"
-for tool in uname dpkg apt-get sudo id curl dpkg-query locale-gen add-apt-repository rosdep runuser dnf rpm; do
+for tool in uname dpkg apt-get sudo id curl dpkg-query locale-gen add-apt-repository rosdep runuser dnf rpm df flock; do
     ln -s mock "$root/bin/$tool"
 done
 export PATH="$root/bin:$PATH"
@@ -46,7 +50,7 @@ run() {
     cat "$root/$script" | env "${environment[@]}" timeout 20s setsid --wait "$shell" -s -- "$@" \
         > "$root/stdout" 2> "$root/stderr" || status=$?
     [[ $status == "$expected" ]] || fail "Expected exit $expected, got $status: $script / $shell"
-    if grep -Ev '^(uname|dpkg) ' "$root/calls"; then fail 'A modifying command was executed'; fi
+    if grep -Ev '^(uname|dpkg|df|flock) ' "$root/calls"; then fail 'A modifying command was executed'; fi
 }
 selected() {
     local script=$1 distro=$2 variant=${3:-desktop}

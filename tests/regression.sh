@@ -10,7 +10,7 @@ trap 'rm -rf -- "$root"' EXIT
 mkdir "$root/bin"
 cp "$directory/mock-command.sh" "$root/bin/mock"
 chmod +x "$root/bin/mock"
-for name in uname id sudo dpkg dpkg-query curl apt-get locale-gen add-apt-repository ros2 dnf rpm crb; do
+for name in uname id sudo dpkg dpkg-query curl apt-get locale-gen add-apt-repository ros2 dnf rpm crb df flock; do
     ln -s mock "$root/bin/$name"
 done
 export PATH="$root/bin:$PATH" ROS_DISTRO=other
@@ -18,6 +18,10 @@ sha=$(printf 'test repository package\n' | sha256sum)
 sha=${sha%% *}
 sed -E -e "s|/etc/os-release|$root/os-release|g" \
     -e "s|/opt/ros/|$root/opt/ros/|g" -e "s|/tmp/get-ros2\.|$root/run.|g" \
+    -e "s|/var/lib/dpkg/lock-frontend|$root/lock-frontend|g" \
+    -e "s|/var/lib/dpkg/lock|$root/lock|g" \
+    -e "s|/var/lib/dnf/system-repo.lock|$root/system-repo.lock|g" \
+    -e "s|/var/lib/dpkg/updates|$root/dpkg-updates|g" \
     -e "s/(BOOTSTRAP_SHA256[A-Z_]*)=[a-f0-9]{64}/\1=$sha/g" \
     "$installer" > "$root/install.sh"
 for distro in humble jazzy lyrical; do
@@ -54,13 +58,20 @@ MOCK_FAIL=''
 MOCK_CONTAINS=''
 MOCK_PROVIDES='|python3-lark-parser|python3-osrf-pycommon|python3-typing-extensions|python3-yaml|cmake|gcc-c++|git|make|patch|python3-colcon-common-extensions|python3-rosdep|python3-setuptools|python3-vcstool|wget|'
 MOCK_RHEL_MAJOR=9
+MOCK_DF_KB=99999900
+MOCK_DF_INODES=99999900
+MOCK_LOCK_HELD=0
 CONFIG
     printf '%s\n' "$@" >> "$root/config"
-    for name in uname id sudo dpkg dpkg-query curl apt-get locale-gen add-apt-repository ros2 dnf rpm crb; do
+    for name in uname id sudo dpkg dpkg-query curl apt-get locale-gen add-apt-repository ros2 dnf rpm crb df flock; do
         ln -sf mock "$root/bin/$name"
     done
     rm -rf -- "$root"/run.*
     : > "$root/calls"
+    : > "$root/lock-frontend"
+    : > "$root/lock"
+    rm -rf -- "$root/dpkg-updates"
+    mkdir -p "$root/dpkg-updates"
     set_os 24.04 noble
 }
 run() {
@@ -81,7 +92,7 @@ run_pipe() {
     [[ "$status" == "$expected" ]] || fail "Expected exit $expected, got $status"
 }
 read_only() {
-    if grep -Ev '^(uname|dpkg) ' "$root/calls"; then fail 'Unexpected command before consent'; fi
+    if grep -Ev '^(uname|dpkg|df|flock) ' "$root/calls"; then fail 'Unexpected command before consent'; fi
     [[ -z $(find "$root" -maxdepth 1 -name 'run.*' -print) ]] || fail 'Unexpected files'
 }
 # Simulate a missing package manager on hosts that really provide it by building
@@ -415,4 +426,58 @@ for flag in --yes -y; do
     contains stdout 'Provided AS IS, WITHOUT WARRANTY OF ANY KIND.'
     pass "explicit consent: $flag"
 done
+
+# Preflight: read-only checks must stop the installer before consent.
+reset "MOCK_DF_KB=1000"
+run 1 /bin/sh "$root/install.sh" --yes
+contains stderr 'ERROR E_DISK:'
+contains stderr 'The filesystem holding'
+absent calls apt-get
+read_only
+pass 'preflight stops on a full filesystem'
+
+reset "MOCK_DF_INODES=1000"
+run 1 /bin/sh "$root/install.sh" --yes
+contains stderr 'ERROR E_DISK:'
+contains stderr 'free inodes'
+absent calls apt-get
+read_only
+pass 'preflight stops on exhausted inodes'
+
+reset "MOCK_DF_KB=1000"
+run 1 /bin/sh "$root/install.sh" --dry-run
+contains stderr 'ERROR E_DISK:'
+read_only
+pass 'preflight runs during a dry run'
+
+reset "MOCK_LOCK_HELD=1"
+run 1 /bin/sh "$root/install.sh" --yes
+contains stderr 'ERROR E_APT_LOCK:'
+absent calls apt-get
+read_only
+pass 'preflight stops on a held package lock'
+
+# A held lock must be reported before the confirmation prompt is reached.
+reset "MOCK_LOCK_HELD=1" MOCK_UID=1000
+run 1 /bin/sh "$root/install.sh"
+contains stderr 'ERROR E_APT_LOCK:'
+absent stderr 'ERROR E_CONFIRMATION:'
+read_only
+pass 'preflight runs before consent'
+
+reset
+printf '20\n' > "$root/dpkg-updates/0050_libc6_2.39"
+run 1 /bin/sh "$root/install.sh" --yes
+contains stderr 'ERROR E_DPKG_INTERRUPTED:'
+contains stderr 'sudo dpkg --configure -a'
+absent calls apt-get
+read_only
+pass 'preflight stops on an interrupted dpkg state'
+
+reset
+run 0 /bin/sh "$root/install.sh" --yes
+contains stdout 'ROS 2 jazzy is already present at'
+contains stdout 'installation completed.'
+pass 'preflight notes an existing ROS installation'
+
 printf 'Passed %s shell regression cases\n' "$count"
