@@ -417,6 +417,29 @@ sed -i s/ubuntu/linuxmint/ "$root/os-release"
 run 3 sh "$root/setup.sh" --yes
 contains stderr 'ERROR E_OS:'
 pass 'unsupported distribution'
+# RHEL-family hosts install binaries from the official RPM repository, so the
+# source installer must not run their dnf workflow.
+for os_id in centos rocky almalinux; do
+    reset
+    printf 'ID=%s\nID_LIKE="rhel fedora"\nVERSION_ID=9\nPLATFORM_ID="platform:el9"\nPRETTY_NAME="%s 9"\n' \
+        "$os_id" "${os_id^}" > "$root/os-release"
+    run 3 sh "$root/setup.sh" --yes
+    contains stderr 'ERROR E_OS:'
+    contains stderr 'does not support RHEL-based distributions'
+    absent calls dnf
+    absent calls apt-get
+    pass "RHEL-family source build rejected: $os_id"
+done
+for os_id in opensuse-leap arch gentoo nixos slackware alpine; do
+    reset
+    printf 'ID=%s\nVERSION_ID=1\nVERSION_CODENAME=release\n' "$os_id" > "$root/os-release"
+    run 3 sh "$root/setup.sh" --yes
+    contains stderr 'ERROR E_OS:'
+    contains stderr 'supports Ubuntu LTS, Debian, and Fedora for source builds'
+    absent calls dnf
+    absent calls apt-get
+    pass "rosdep-known distribution rejected for source builds: $os_id"
+done
 for codename in bullseye buster sarge; do
     reset
     printf 'ID=debian\nVERSION_ID=11\nVERSION_CODENAME=%s\n' "$codename" > "$root/os-release"

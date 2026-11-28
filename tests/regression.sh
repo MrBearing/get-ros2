@@ -130,10 +130,12 @@ contains calls 'ros-jazzy-ros-base ros-dev-tools'
 contains calls 'sudo -n'
 pass 'variant, development tools and sudo'
 
-# RHEL family: RHEL, Rocky Linux and AlmaLinux share the dnf code path.
+# RHEL family: RHEL, Rocky Linux, AlmaLinux and CentOS Stream share the dnf code path.
 for spec in '8|rhel|fedora|humble|Red Hat Enterprise Linux 8' \
             '9|rocky|rhel centos fedora|jazzy|Rocky Linux 9.9' \
-            '10|almalinux|rhel centos fedora|lyrical|AlmaLinux 10.3'; do
+            '10|almalinux|rhel centos fedora|lyrical|AlmaLinux 10.3' \
+            '9|centos|rhel fedora|jazzy|CentOS Stream 9' \
+            '10|centos|rhel fedora|lyrical|CentOS Stream 10'; do
     IFS='|' read -r major os_id id_like distro pretty <<< "$spec"
     for arch in x86_64 aarch64; do
         reset "MOCK_ARCH_RHEL=$arch"
@@ -331,6 +333,17 @@ for spec in '20.04 focal ubuntu' '25.10 questing ubuntu' '24.04 jammy ubuntu' '1
     contains stderr 'ERROR E_OS:'
     read_only
     pass "unsupported OS: $spec"
+done
+# rosdep knows these distributions, but packages.ros.org publishes no archives
+# for them and rosdistro lists them as no release platform.
+for os_id in opensuse-leap arch gentoo nixos slackware alpine; do
+    reset
+    set_os 1 '' "$os_id"
+    run 3 /bin/sh "$root/install.sh" --yes
+    contains stderr 'ERROR E_OS:'
+    contains stderr 'Unsupported distribution'
+    read_only
+    pass "rosdep-known distribution without ROS 2 packages: $os_id"
 done
 for kernel in Darwin MINGW64_NT FreeBSD; do
     reset "MOCK_KERNEL=$kernel"
