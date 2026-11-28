@@ -104,14 +104,16 @@ A checksum verifies that the downloaded file matches the published checksum. It 
 | Ubuntu 24.04 LTS (noble) | APT | Jazzy | amd64 / arm64 |
 | Ubuntu 26.04 LTS (resolute) | APT | Lyrical | amd64 / arm64 |
 | RHEL 8, Rocky Linux 8, AlmaLinux 8 | DNF | Humble | x86_64 / aarch64 |
-| RHEL 9, Rocky Linux 9, AlmaLinux 9 | DNF | Jazzy | x86_64 / aarch64 |
-| RHEL 10, Rocky Linux 10, AlmaLinux 10 | DNF | Lyrical | x86_64 / aarch64 |
+| RHEL 9, Rocky Linux 9, AlmaLinux 9, CentOS Stream 9 | DNF | Jazzy | x86_64 / aarch64 |
+| RHEL 10, Rocky Linux 10, AlmaLinux 10, CentOS Stream 10 | DNF | Lyrical | x86_64 / aarch64 |
 
 These mappings follow the [official ROS installation guidance](https://www.ros.org/blog/getting-started/) and [REP-2000](https://www.ros.org/reps/rep-2000.html) (checked on 2026-11-26). The default variant is `desktop`, which includes RViz and demos. Use `ros-base` for servers or containers that do not need GUI tools.
 
-On RHEL-family systems the installer enables EPEL and the CodeReady Builder repository, installs the official `ros2-release` repository package, and checks that every ROS 2 dependency is available before installing. CentOS 7 and CentOS Stream are not supported. The official ROS 2 RPM repository publishes Fedora packages for source builds only, and no binary metapackages, so `install.sh` refuses Fedora and [setup-source.sh](setup-source.sh) supports it instead. Debian is not supported for binary installation for the same reason, and is supported for [source builds](#build-ros-2-from-source) instead.
+On RHEL-family systems the installer enables EPEL and the CodeReady Builder repository, installs the official `ros2-release` repository package, and checks that every ROS 2 dependency is available before installing. CentOS Stream 9 and 10 are supported through the same RHEL repositories; CentOS 7 is not supported. The official ROS 2 RPM repository publishes Fedora packages for source builds only, and no binary metapackages, so `install.sh` refuses Fedora and [setup-source.sh](setup-source.sh) supports it instead. Debian is not supported for binary installation for the same reason, and is supported for [source builds](#build-ros-2-from-source) instead.
 
 On Windows, run the script inside a supported Ubuntu installation on WSL 2. The installer detects and stops on native Windows, macOS, unsupported Linux distributions, Ubuntu derivatives, and 32-bit environments, and points to supported environments or the [official installation instructions](https://docs.ros.org/en/rolling/Installation.html). It does not reuse Ubuntu repositories on unverified operating systems.
+
+Other distributions that `rosdep` knows about, such as openSUSE, Arch Linux, Gentoo, Slackware, Alpine, and NixOS, are not supported: the official ROS 2 package repository publishes no archives for them, and none of them is a ROS 2 release platform in [REP-2000](https://www.ros.org/reps/rep-2000.html). Build ROS 2 from source on those systems, and report the gaps to the [rosdistro](https://github.com/ros/rosdistro) maintainers.
 
 Requirements: root or sudo privileges, an internet connection, and a supported environment with working APT or DNF configuration. For Ubuntu on Raspberry Pi or Jetson, make sure the userland is a supported Ubuntu release with the arm64 architecture. RHEL-family containers usually run as root, so `sudo` is not required there.
 

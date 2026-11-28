@@ -140,7 +140,7 @@ detect_platform() {
     case " $ID $ID_LIKE " in
         *' rhel '*|*' centos '*) detect_rhel; return 0 ;;
     esac
-    die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. This installer supports Ubuntu LTS and the RHEL 8, 9, and 10 family (including Rocky Linux and AlmaLinux). Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3
+    die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. This installer supports Ubuntu LTS and the RHEL 8, 9, and 10 family (including Rocky Linux, AlmaLinux, and CentOS Stream). Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3
 }
 
 detect_ubuntu() {
