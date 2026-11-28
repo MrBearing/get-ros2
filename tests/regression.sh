@@ -144,7 +144,7 @@ for spec in '8|rhel|fedora|humble|Red Hat Enterprise Linux 8' \
         contains calls 'ros2 --help'
         contains calls 'epel-release-latest-'"$major"
         contains calls 'crb enable'
-        contains calls 'dnf -y install curl langpacks-en glibc-langpack-en'
+        contains calls 'dnf -y --allowerasing install curl langpacks-en glibc-langpack-en'
         contains calls 'ros2-release-1.3.0-1.el.noarch.rpm'
         absent calls 'apt-get'
         absent calls 'locale-gen'

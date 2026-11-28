@@ -495,7 +495,9 @@ install_ros() {
 }
 
 install_ros_rhel() {
-    run_root 'Install prerequisite packages' dnf -y install curl langpacks-en glibc-langpack-en
+    # Minimal RHEL/CentOS images ship curl-minimal, which conflicts with the full
+    # curl package. --allowerasing replaces it, and is a no-op where curl is present.
+    run_root 'Install prerequisite packages' dnf -y --allowerasing install curl langpacks-en glibc-langpack-en
     # Only this process uses this locale; preserve the user's system-wide locale.
     LANG=en_US.UTF-8
     export LANG

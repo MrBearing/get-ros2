@@ -93,7 +93,7 @@ case "$ID" in
             *) echo "Run this suite on a supported RHEL release" >&2; exit 1 ;;
         esac
         step='Install prerequisite packages'
-        tool_call='-y install curl'
+        tool_call='--allowerasing install curl'
         ;;
     *) echo "Run this suite on a supported Ubuntu or RHEL-family release" >&2; exit 1 ;;
 esac
