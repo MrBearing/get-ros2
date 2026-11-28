@@ -9,6 +9,12 @@ on:
       source:
         required: true
         type: string
+      image:
+        required: true
+        type: string
+      tag_prefix:
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -26,22 +32,29 @@ jobs:
         env:
           RHEL_VERSION: ${{ inputs.rhel }}
           INSTALLER_SOURCE: ${{ inputs.source }}
+          RHEL_IMAGE: ${{ inputs.image }}
+          RHEL_TAG_PREFIX: ${{ inputs.tag_prefix }}
         run: |
           case "$RHEL_VERSION" in 8|9|10) ;; *) exit 1 ;; esac
           case "$INSTALLER_SOURCE" in repository|published) ;; *) exit 1 ;; esac
+          case "$RHEL_IMAGE" in rockylinux|quay.io/centos/centos) ;; *) exit 1 ;; esac
+          case "$RHEL_TAG_PREFIX" in ''|stream) ;; *) exit 1 ;; esac
       - name: Check the installer inside the target OS
         env:
           RHEL_VERSION: ${{ inputs.rhel }}
           INSTALLER_SOURCE: ${{ inputs.source }}
+          RHEL_IMAGE: ${{ inputs.image }}
+          RHEL_TAG_PREFIX: ${{ inputs.tag_prefix }}
         run: |
           mkdir _ci
           docker run --rm --init --dns 1.1.1.1 --dns 8.8.8.8 \
             -v "$PWD:/workspace:ro" -v "$PWD/_ci:/artifacts" -w /workspace \
             -e RHEL_VERSION -e INSTALLER_SOURCE \
-            "rockylinux:$RHEL_VERSION" bash -euo pipefail -c '
+            "$RHEL_IMAGE:$RHEL_TAG_PREFIX$RHEL_VERSION" bash -euo pipefail -c '
               dnf -y install "https://dl.fedoraproject.org/pub/epel/epel-release-latest-${RHEL_VERSION}.noarch.rpm" >/dev/null
               env FORCE_DNF=1 crb enable >/dev/null
-              dnf -y install ca-certificates curl expect findutils jq diffutils >/dev/null
+              # Minimal el8/el9 images ship curl-minimal, which conflicts with curl.
+              dnf -y --allowerasing install ca-certificates curl expect findutils jq diffutils >/dev/null
               # ShellCheck ships as the ShellCheck package in EPEL for RHEL 9 and 10 only.
               dnf -y install ShellCheck >/dev/null 2>&1 || true
               if [[ "$INSTALLER_SOURCE" == published ]]; then
@@ -70,7 +83,7 @@ jobs:
       - name: Preserve the exact tested installer
         uses: actions/upload-artifact@v7
         with:
-          name: installer-rhel-${{ inputs.rhel }}-${{ inputs.source }}
+          name: installer-rhel-${{ inputs.tag_prefix }}${{ inputs.rhel }}-${{ inputs.source }}
           path: _ci/install.sh
           retention-days: 1
           if-no-files-found: error
@@ -87,14 +100,16 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: installer-rhel-${{ inputs.rhel }}-${{ inputs.source }}
+          name: installer-rhel-${{ inputs.tag_prefix }}${{ inputs.rhel }}-${{ inputs.source }}
           path: installer
       - name: Install the tested file in a clean RHEL container
         env:
           RHEL_VERSION: ${{ inputs.rhel }}
           ROS_VARIANT: ${{ matrix.variant }}
+          RHEL_IMAGE: ${{ inputs.image }}
+          RHEL_TAG_PREFIX: ${{ inputs.tag_prefix }}
         run: |
           docker run --rm --init --dns 1.1.1.1 --dns 8.8.8.8 -i \
             -v "$PWD/installer/install.sh:/installer/install.sh:ro" \
-            "rockylinux:$RHEL_VERSION" sh -c \
+            "$RHEL_IMAGE:$RHEL_TAG_PREFIX$RHEL_VERSION" sh -c \
             'cat /installer/install.sh | sh -s -- --yes --variant "$1"' sh "$ROS_VARIANT"

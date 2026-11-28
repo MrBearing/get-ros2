@@ -1,0 +1,23 @@
+name: CI CentOS Stream 9
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    uses: ./.github/workflows/check-rhel.yml
+    with:
+      rhel: '9'
+      source: repository
+      image: quay.io/centos/centos
+      tag_prefix: stream

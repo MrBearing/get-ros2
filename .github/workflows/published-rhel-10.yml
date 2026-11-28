@@ -18,3 +18,5 @@ jobs:
     with:
       rhel: '10'
       source: published
+      image: rockylinux
+      tag_prefix: ''
