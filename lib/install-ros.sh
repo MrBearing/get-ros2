@@ -17,8 +17,14 @@ install_ros() {
         apt_install 'Upgrade systemd and udev packages on Ubuntu 22.04' \
             --only-upgrade systemd systemd-sysv udev libudev1 libsystemd0
     fi
-    set -- "ros-$DISTRO-$VARIANT"
-    if [ "$WITH_DEV_TOOLS" -eq 1 ]; then set -- "$@" ros-dev-tools; fi
+    # The generated profile table prints one package per line; package names
+    # never contain whitespace, so splitting the list is safe.
+    # shellcheck disable=SC2046
+    set -- $(profile_packages "$VARIANT" apt "$DISTRO")
+    if [ "$WITH_DEV_TOOLS" -eq 1 ]; then
+        # shellcheck disable=SC2046
+        set -- "$@" $(dev_tools_packages apt)
+    fi
     apt_install "Install ROS 2 $DISTRO" "$@"
     verify_ros
 }

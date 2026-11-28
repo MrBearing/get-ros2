@@ -41,6 +41,7 @@ globals-install.sh
 generated/platform-table.sh
 generated/bootstrap-table.sh
 generated/distro-table.sh
+generated/profile-table.sh
 say-die.sh
 usage-install.sh
 parse-args-install.sh
@@ -106,7 +107,7 @@ same_file() {
 # proves the file is generator output and not a hand edit. The byte-for-byte
 # comparison against data/ lives in tests/build-scripts.sh.
 generated_files() {
-    printf '%s\n' platform-table.sh bootstrap-table.sh distro-table.sh
+    printf '%s\n' platform-table.sh bootstrap-table.sh distro-table.sh profile-table.sh
 }
 
 check_generated() {

@@ -1,32 +1,37 @@
 # Package sets selected by --variant / --with-dev-tools.
 #
-# Each [[profile]] entry is one installation profile. The apt and dnf sets are
-# identical today; they are kept separate because the official ROS 2
-# repositories publish them independently.
-# Not consumed by the installers yet: see the plan, Phase C.
+# Each [[profile]] entry is one installable variant. Each [[dev_tools]] entry is
+# the package set that --with-dev-tools adds. The apt and dnf sets are kept
+# separate because the official ROS 2 repositories publish them independently.
+#
+# "{distro}" in a package name is replaced by the selected ROS 2 distribution at
+# runtime, so "ros-{distro}-desktop" installs ros-jazzy-desktop for --distro jazzy.
 #
 # Required keys:
-#   name         the profile identifier
+#   variant      the value accepted by --variant / GET_ROS2_VARIANT
 #   apt_packages the packages installed with apt
 #   dnf_packages the packages installed with dnf
 #
 # Optional keys:
 #   note         what the profile is for
+#   dnf_provides the packages a dev tools metapackage provides, checked against
+#                the enabled repositories before installing ROS 2 on RHEL
 
 [[profile]]
-name = "desktop"
-apt_packages = ["ros-DESKTOP-ros2-desktop"]
-dnf_packages = ["ros-DESKTOP-ros2-desktop"]
+variant = "desktop"
+apt_packages = ["ros-{distro}-desktop"]
+dnf_packages = ["ros-{distro}-desktop"]
 note = "ROS 2 desktop installation"
 
 [[profile]]
-name = "ros-base"
-apt_packages = ["ros-DESKTOP-ros2-ros-base"]
-dnf_packages = ["ros-DESKTOP-ros2-ros-base"]
+variant = "ros-base"
+apt_packages = ["ros-{distro}-ros-base"]
+dnf_packages = ["ros-{distro}-ros-base"]
 note = "ROS 2 base installation without GUI tools"
 
-[[profile]]
-name = "dev-tools"
+[[dev_tools]]
 apt_packages = ["ros-dev-tools"]
 dnf_packages = ["ros-dev-tools"]
+dnf_provides = ["cmake", "gcc-c++", "git", "make", "patch", "python3-colcon-common-extensions",
+    "python3-rosdep", "python3-setuptools", "python3-vcstool", "wget"]
 note = "added by --with-dev-tools"

@@ -8,8 +8,14 @@ install_ros_rhel() {
     enable_rhel_repositories
     setup_repository
     refresh_rhel_indexes
-    set -- "ros-$DISTRO-$VARIANT"
-    if [ "$WITH_DEV_TOOLS" -eq 1 ]; then set -- "$@" ros-dev-tools; fi
+    # The generated profile table prints one package per line; package names
+    # never contain whitespace, so splitting the list is safe.
+    # shellcheck disable=SC2046
+    set -- $(profile_packages "$VARIANT" dnf "$DISTRO")
+    if [ "$WITH_DEV_TOOLS" -eq 1 ]; then
+        # shellcheck disable=SC2046
+        set -- "$@" $(dev_tools_packages dnf)
+    fi
     dnf_install "Install ROS 2 $DISTRO" "$@"
     verify_ros
 }

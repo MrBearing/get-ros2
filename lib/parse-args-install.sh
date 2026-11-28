@@ -16,10 +16,8 @@ parse_args() {
             *) die E_ARGUMENT "Unknown argument: $1. See --help." 2 ;;
         esac
     done
-    case "$VARIANT" in
-        desktop|ros-base) ;;
-        *) die E_ARGUMENT "The variant must be desktop or ros-base. Use --variant or GET_ROS2_VARIANT." 2 ;;
-    esac
+    variant_allowed "$VARIANT" ||
+        die E_ARGUMENT "The variant must be $(variant_list). Use --variant or GET_ROS2_VARIANT." 2
     [ -z "$DISTRO" ] || distro_allowed install "$DISTRO" ||
         die E_ARGUMENT "The ROS 2 distribution must be $(distro_list install). Use --distro or GET_ROS2_DISTRO." 2
 }

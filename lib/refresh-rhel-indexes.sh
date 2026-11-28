@@ -6,8 +6,10 @@ refresh_rhel_indexes() {
     # them one at a time and the first failure is hard to interpret.
     set -- "python3-lark-parser" "python3-osrf-pycommon" "python3-typing-extensions" "python3-yaml"
     if [ "$WITH_DEV_TOOLS" -eq 1 ]; then
-        set -- "$@" cmake gcc-c++ git make patch python3-colcon-common-extensions \
-            python3-rosdep python3-setuptools python3-vcstool wget
+        # The generated table prints one package per line; package names never
+        # contain whitespace, so splitting the list is safe.
+        # shellcheck disable=SC2046
+        set -- "$@" $(dev_tools_provides dnf)
     fi
     MISSING=''
     for PACKAGE in "$@"; do
