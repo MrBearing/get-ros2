@@ -336,15 +336,24 @@ shared helpers (`header.sh`, `say-die.sh`, `privileges.sh`, `run.sh`, `apt.sh`, 
 verbatim by both scripts, while OS-specific and script-specific logic lives in its own fragment
 (`detect-rhel.sh`, `diagnose.sh`, `prepare-source-environment.sh`, …).
 
+The OS support tables are data, not code. Humans edit them in `data/*.toml`
+(`platforms.toml`, `distros.toml`, `bootstrap.toml`, `profiles.toml`), and
+`tools/generate_tables.py` turns them into the shell tables under `lib/generated/` that the
+detect and parse-args fragments read. Generation is offline work: the published scripts already
+contain the result, so the target OS containers never need a TOML parser. Regenerating needs
+python3 3.11+ (`tomllib`), which is a development and CI dependency only.
+
 ```sh
-sh build.sh            # regenerate install.sh and setup-source.sh from lib/
+sh build.sh            # regenerate the tables from data/, then install.sh and setup-source.sh
 sh build.sh --check    # fail if a committed script drifted from its fragments
+python3 tools/generate_tables.py --check   # fail if a committed table is stale for data/
 bash tests/build-scripts.sh
 ```
 
-Edit fragments under `lib/`, run `sh build.sh`, and commit the regenerated scripts together.
-CI runs `sh build.sh --check` on every supported OS, so a script that no longer matches `lib/`
-fails the checks.
+Edit fragments under `lib/` or tables under `data/`, run `sh build.sh`, and commit the
+regenerated files together. CI runs `sh build.sh --check` on every supported OS, and the
+`generate_tables.py --check` gate on the runner host, so a script that no longer matches `lib/`
+or a table that no longer matches `data/` fails the checks.
 
 ## License
 

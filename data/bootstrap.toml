@@ -1,0 +1,50 @@
+# SHA-256 of the repository configuration packages shipped by
+# ros-infrastructure/ros-apt-source (ros2-apt-source / ros2-release).
+#
+# Each [[package]] entry is keyed by the bootstrap_key column of
+# data/platforms.toml. Verify a new value with: bash tests/verify-download.sh
+# Edit this file, then run: sh build.sh
+#
+# Required keys:
+#   key    the identifier the installers look up
+#   sha256 64 lowercase hex digits, verified by sha256sum --check
+#
+# Optional keys:
+#   note   who publishes the package and for which releases
+
+[[package]]
+key = "ubuntu-jammy"
+sha256 = "110b9a462d55252decb8b7c816f61c2ba0d9890ce5fb93ac504e97cae5860d76"
+note = "ros2-apt-source for Ubuntu jammy"
+
+[[package]]
+key = "ubuntu-noble"
+sha256 = "f31d84adf5054c7d60ded0e82c0f776a77ea33af53d08f40b9ad7c94cca55296"
+note = "ros2-apt-source for Ubuntu noble"
+
+[[package]]
+key = "ubuntu-resolute"
+sha256 = "e70bc980395f4a3b366b9c5e7f8f9b4d63a4064fb115f6ff3bc52f7faa02ef69"
+note = "ros2-apt-source for Ubuntu resolute"
+
+[[package]]
+key = "rhel"
+sha256 = "8b21cf0b65cdc29d6079ca231456e976eafeb46f7d9ed6e19684d7c4fc6d49d8"
+note = "ros2-release for the RHEL family"
+
+[[package]]
+key = "debian-bookworm"
+sha256 = "d5fdc7050221ab0983a4faf572590fca265c3ffd3f23650fff7a0d62297d81d7"
+note = "ros2-apt-source for Debian bookworm"
+
+[[package]]
+key = "debian-trixie"
+sha256 = "1339b4eb887d81aa561dd56e6e047685765492e383e29ff4bc2f8cff3c6506ed"
+note = "ros2-apt-source for Debian trixie"
+
+# The Fedora release package carries $releasever, so one checksum covers every
+# supported Fedora release.
+[[package]]
+key = "fedora"
+sha256 = "785d19f278a45498cbfeeb9f5052411cc2b9ee838bab7bbe9d7a97784f39932a"
+note = "ros2-release for Fedora"

@@ -12,12 +12,11 @@ detect_rhel() {
                 *) die E_OS "RHEL ${VERSION_ID:-unknown} is not supported. Use RHEL, Rocky Linux, or AlmaLinux 8, 9, or 10. Official instructions: https://docs.ros.org/en/rolling/Installation/RHEL-Install-RPMs.html" 3 ;;
             esac ;;
     esac
-    case "$RHEL_MAJOR" in
-        8) EXPECTED_DISTRO=humble ;;
-        9) EXPECTED_DISTRO=jazzy ;;
-        10) EXPECTED_DISTRO=lyrical ;;
-    esac
-    BOOTSTRAP_SHA256=$BOOTSTRAP_SHA256_RHEL
+    ROW=$(platform_row rhel "$RHEL_MAJOR")
+    [ -n "$ROW" ] ||
+        die E_OS "RHEL ${VERSION_ID:-unknown} is not supported. Use RHEL, Rocky Linux, or AlmaLinux 8, 9, or 10. Official instructions: https://docs.ros.org/en/rolling/Installation/RHEL-Install-RPMs.html" 3
+    EXPECTED_DISTRO=$(platform_field "$ROW" 8)
+    BOOTSTRAP_SHA256=$(bootstrap_sha "$(platform_field "$ROW" 10)")
     [ -z "$DISTRO" ] && DISTRO=$EXPECTED_DISTRO
     [ "$DISTRO" = "$EXPECTED_DISTRO" ] ||
         die E_DISTRO "Use --distro $EXPECTED_DISTRO or GET_ROS2_DISTRO=$EXPECTED_DISTRO on RHEL $RHEL_MAJOR. The $DISTRO packages are not built for this OS release." 3
@@ -28,6 +27,6 @@ detect_rhel() {
         x86_64|aarch64) ;;
         *) die E_ARCH "Unsupported CPU architecture: $ARCH. A 64-bit RHEL installation (x86_64 or aarch64) is required." 3 ;;
     esac
-    report_platform "${PRETTY_NAME:-RHEL $RHEL_MAJOR}"
+    report_platform "${PRETTY_NAME:-$(platform_field "$ROW" 11)}"
 }
 

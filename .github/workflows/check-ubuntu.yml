@@ -43,6 +43,8 @@ jobs:
         run: |
           case "$UBUNTU_VERSION" in 22.04|24.04|26.04) ;; *) exit 1 ;; esac
           case "$INSTALLER_SOURCE" in repository|published) ;; *) exit 1 ;; esac
+      - name: Verify the generated tables against data/
+        run: python3 tools/generate_tables.py --check
       - name: Check the installer inside the target OS
         env:
           UBUNTU_VERSION: ${{ inputs.ubuntu }}

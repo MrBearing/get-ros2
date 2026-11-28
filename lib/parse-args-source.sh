@@ -12,9 +12,7 @@ parse_args() {
             *) die E_ARGUMENT "Unknown argument: $1. See --help." 2 ;;
         esac
     done
-    case "$DISTRO" in
-        rolling|humble|jazzy|lyrical) ;;
-        *) die E_ARGUMENT "The ROS 2 distribution must be rolling, humble, jazzy, or lyrical. Use --distro or GET_ROS2_DISTRO." 2 ;;
-    esac
+    distro_allowed source "$DISTRO" ||
+        die E_ARGUMENT "The ROS 2 distribution must be $(distro_list source). Use --distro or GET_ROS2_DISTRO." 2
 }
 

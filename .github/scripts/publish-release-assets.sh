@@ -93,8 +93,10 @@ printf '%s\n' "${checksums[@]}"
 if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then
     encoded_tag=$(jq -rn --arg tag "$RELEASE_TAG" '$tag | @uri')
     {
+        # shellcheck disable=SC2016  # the ``` fences are literal markdown; ShellCheck 0.6.0 pairs them as a command substitution.
         printf '### Release assets\n\n[Download scripts and checksums](https://github.com/%s/releases/tag/%s)\n\nSHA-256 checksums:\n\n```text\n' "$REPOSITORY" "$encoded_tag"
         printf '%s\n' "${checksums[@]}"
+        # shellcheck disable=SC2016  # closing fence for the block above.
         printf '```\n'
     } >> "$GITHUB_STEP_SUMMARY"
 fi

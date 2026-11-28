@@ -13,9 +13,6 @@ BOOTSTRAP_VERSION=1.3.0
 OS_IS_UBUNTU=0
 OS_IS_DEBIAN=0
 OS_IS_FEDORA=0
-# Repository configuration packages shipped by ros-infrastructure/ros-apt-source.
-BOOTSTRAP_SHA256_DEBIAN_BOOKWORM=d5fdc7050221ab0983a4faf572590fca265c3ffd3f23650fff7a0d62297d81d7
-BOOTSTRAP_SHA256_DEBIAN_TRIXIE=1339b4eb887d81aa561dd56e6e047685765492e383e29ff4bc2f8cff3c6506ed
-# The Fedora release package carries $releasever, so one checksum covers every supported release.
-BOOTSTRAP_SHA256_FEDORA=785d19f278a45498cbfeeb9f5052411cc2b9ee838bab7bbe9d7a97784f39932a
+# The BOOTSTRAP_SHA256_* pins live in lib/generated/bootstrap-table.sh, which
+# build.sh generates from data/bootstrap.toml.
 

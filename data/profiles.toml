@@ -1,0 +1,32 @@
+# Package sets selected by --variant / --with-dev-tools.
+#
+# Each [[profile]] entry is one installation profile. The apt and dnf sets are
+# identical today; they are kept separate because the official ROS 2
+# repositories publish them independently.
+# Not consumed by the installers yet: see the plan, Phase C.
+#
+# Required keys:
+#   name         the profile identifier
+#   apt_packages the packages installed with apt
+#   dnf_packages the packages installed with dnf
+#
+# Optional keys:
+#   note         what the profile is for
+
+[[profile]]
+name = "desktop"
+apt_packages = ["ros-DESKTOP-ros2-desktop"]
+dnf_packages = ["ros-DESKTOP-ros2-desktop"]
+note = "ROS 2 desktop installation"
+
+[[profile]]
+name = "ros-base"
+apt_packages = ["ros-DESKTOP-ros2-ros-base"]
+dnf_packages = ["ros-DESKTOP-ros2-ros-base"]
+note = "ROS 2 base installation without GUI tools"
+
+[[profile]]
+name = "dev-tools"
+apt_packages = ["ros-dev-tools"]
+dnf_packages = ["ros-dev-tools"]
+note = "added by --with-dev-tools"

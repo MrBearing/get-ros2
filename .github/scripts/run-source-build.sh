@@ -44,6 +44,7 @@ if [[ $profile == benchmark ]]; then
     }
 fi
 installer=${1:?Usage: run-source-build.sh SETUP_SCRIPT}
+# shellcheck disable=SC2191  # the docker -e arguments are literal "NAME=value" strings.
 common=(--init -e SOURCE_BUILD_TEST_CONTAINER=1 -e DEBIAN_FRONTEND=noninteractive
     -v "$PWD:/workspace:ro" -w /workspace)
 # Azure DNS timed out on hosted runners; public resolvers answered in diagnostics.
@@ -51,6 +52,7 @@ common=(--init -e SOURCE_BUILD_TEST_CONTAINER=1 -e DEBIAN_FRONTEND=noninteractiv
 if [[ ${GITHUB_ACTIONS:-} == true ]]; then
     common+=(--dns 1.1.1.1 --dns 8.8.8.8)
 fi
+# shellcheck disable=SC2191  # the docker -e arguments are literal "NAME=value" strings.
 settings=(-e SOURCE_BUILD_WORKERS="${SOURCE_BUILD_WORKERS:-}" -e SOURCE_BUILD_JOBS="${SOURCE_BUILD_JOBS:-}" -e SOURCE_BUILD_DISTRO="$distro")
 collect() {
     local container=$1 target="_ci/source-build/$1" item

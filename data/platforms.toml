@@ -1,0 +1,210 @@
+# Single source of truth for the OS -> ROS 2 support table.
+#
+# Each [[platform]] entry is one row of the table that the installers embed.
+# Edit this file, then run: sh build.sh
+#
+# Required keys:
+#   id            ubuntu | rhel | debian | fedora
+#   release       the value the installer matches, as a string ("22.04", "9")
+#   match         release   -> compare against $VERSION_ID
+#                 codename  -> compare against $VERSION_CODENAME (Debian)
+#   pkg_mgr       apt | dnf
+#   mode          install   -> binary packages only
+#                 source    -> source-build setup only
+#                 both      -> both scripts accept this release
+#   bootstrap_key entry of data/bootstrap.toml used to verify the repository package
+#   label         the human-readable name shown in "Detected:" and in the docs
+#   status        supported | eol
+#
+# Optional keys:
+#   major         the OS major version, when it is not the release itself
+#                 (RHEL, Debian and Fedora report it)
+#   codename      the OS codename, when the release has one
+#   distro        the ROS 2 distribution published for this release
+#                 (required when status = supported)
+#   rolling       true when ROS 2 rolling is supported on this release
+#                 (required when status = supported)
+#   bootstrap_key entry of data/bootstrap.toml used to verify the repository
+#                 package (required when status = supported)
+#   message       the E_OS message shown to the user
+#                 (required when status = eol)
+#
+# Values must not contain a single quote or a pipe: the generated shell tables
+# use both as syntax.
+
+[[platform]]
+id = "ubuntu"
+release = "22.04"
+match = "release"
+codename = "jammy"
+pkg_mgr = "apt"
+mode = "both"
+distro = "humble"
+rolling = false
+bootstrap_key = "ubuntu-jammy"
+label = "Ubuntu 22.04 (jammy)"
+status = "supported"
+
+[[platform]]
+id = "ubuntu"
+release = "24.04"
+match = "release"
+codename = "noble"
+pkg_mgr = "apt"
+mode = "both"
+distro = "jazzy"
+rolling = false
+bootstrap_key = "ubuntu-noble"
+label = "Ubuntu 24.04 (noble)"
+status = "supported"
+
+[[platform]]
+id = "ubuntu"
+release = "26.04"
+match = "release"
+codename = "resolute"
+pkg_mgr = "apt"
+mode = "both"
+distro = "lyrical"
+rolling = true
+bootstrap_key = "ubuntu-resolute"
+label = "Ubuntu 26.04 (resolute)"
+status = "supported"
+
+[[platform]]
+id = "ubuntu"
+release = "20.04"
+match = "release"
+pkg_mgr = "apt"
+mode = "both"
+label = "Ubuntu 20.04"
+status = "eol"
+message = "ROS 2 Foxy for Ubuntu 20.04 has reached end of life. Upgrade to a supported Ubuntu LTS release before running this installer."
+
+[[platform]]
+id = "rhel"
+release = "8"
+major = "8"
+match = "release"
+pkg_mgr = "dnf"
+mode = "install"
+distro = "humble"
+rolling = false
+bootstrap_key = "rhel"
+label = "RHEL 8"
+status = "supported"
+
+[[platform]]
+id = "rhel"
+release = "9"
+major = "9"
+match = "release"
+pkg_mgr = "dnf"
+mode = "install"
+distro = "jazzy"
+rolling = false
+bootstrap_key = "rhel"
+label = "RHEL 9"
+status = "supported"
+
+[[platform]]
+id = "rhel"
+release = "10"
+major = "10"
+match = "release"
+pkg_mgr = "dnf"
+mode = "install"
+distro = "lyrical"
+rolling = false
+bootstrap_key = "rhel"
+label = "RHEL 10"
+status = "supported"
+
+[[platform]]
+id = "debian"
+release = "bookworm"
+major = "12"
+match = "codename"
+codename = "bookworm"
+pkg_mgr = "apt"
+mode = "source"
+distro = "jazzy"
+rolling = false
+bootstrap_key = "debian-bookworm"
+label = "Debian 12 (bookworm)"
+status = "supported"
+
+[[platform]]
+id = "debian"
+release = "trixie"
+major = "13"
+match = "codename"
+codename = "trixie"
+pkg_mgr = "apt"
+mode = "source"
+distro = "lyrical"
+rolling = true
+bootstrap_key = "debian-trixie"
+label = "Debian 13 (trixie)"
+status = "supported"
+
+[[platform]]
+id = "debian"
+release = "bullseye"
+major = "11"
+match = "codename"
+codename = "bullseye"
+pkg_mgr = "apt"
+mode = "source"
+label = "Debian 11 (bullseye)"
+status = "eol"
+message = "Debian bullseye has no supported ROS 2 source-build target. Use Debian 12 (bookworm) for Jazzy, or Debian 13 (trixie) for Rolling and Lyrical. Official instructions: https://docs.ros.org/en/rolling/Installation/Alternatives/Ubuntu-Development-Setup.html"
+
+[[platform]]
+id = "debian"
+release = "buster"
+major = "10"
+match = "codename"
+codename = "buster"
+pkg_mgr = "apt"
+mode = "source"
+label = "Debian 10 (buster)"
+status = "eol"
+message = "Debian buster has no supported ROS 2 source-build target. Use Debian 12 (bookworm) for Jazzy, or Debian 13 (trixie) for Rolling and Lyrical. Official instructions: https://docs.ros.org/en/rolling/Installation/Alternatives/Ubuntu-Development-Setup.html"
+
+[[platform]]
+id = "fedora"
+release = "43"
+major = "43"
+match = "release"
+pkg_mgr = "dnf"
+mode = "source"
+distro = "lyrical"
+rolling = false
+bootstrap_key = "fedora"
+label = "Fedora 43"
+status = "supported"
+
+[[platform]]
+id = "fedora"
+release = "44"
+major = "44"
+match = "release"
+pkg_mgr = "dnf"
+mode = "source"
+distro = "lyrical"
+rolling = true
+bootstrap_key = "fedora"
+label = "Fedora 44"
+status = "supported"
+
+[[platform]]
+id = "fedora"
+release = "42"
+major = "42"
+match = "release"
+pkg_mgr = "dnf"
+mode = "source"
+label = "Fedora 42"
+status = "eol"
+message = "Fedora 42 has no supported ROS 2 source-build target. Use Fedora 43 for ROS 2 Lyrical, or Fedora 44 for Rolling and Lyrical. Official instructions: https://docs.ros.org/en/rolling/Installation/Alternatives/Ubuntu-Development-Setup.html"

@@ -1,18 +1,12 @@
 detect_ubuntu() {
-    PKG_MGR=apt
-    case "$VERSION_ID" in
-        22.04)
-            EXPECTED_DISTRO=humble; CODENAME=jammy
-            BOOTSTRAP_SHA256=$BOOTSTRAP_SHA256_UBUNTU_JAMMY ;;
-        24.04)
-            EXPECTED_DISTRO=jazzy; CODENAME=noble
-            BOOTSTRAP_SHA256=$BOOTSTRAP_SHA256_UBUNTU_NOBLE ;;
-        26.04)
-            EXPECTED_DISTRO=lyrical; CODENAME=resolute
-            BOOTSTRAP_SHA256=$BOOTSTRAP_SHA256_UBUNTU_RESOLUTE ;;
-        20.04) die E_OS 'ROS 2 Foxy for Ubuntu 20.04 has reached end of life. Upgrade to a supported Ubuntu LTS release before running this installer.' 3 ;;
-        *) die E_OS "Ubuntu $VERSION_ID is not supported. Use Ubuntu 22.04, 24.04, or 26.04." 3 ;;
-    esac
+    ROW=$(platform_row ubuntu "$VERSION_ID")
+    [ -n "$ROW" ] || die E_OS "Ubuntu $VERSION_ID is not supported. Use Ubuntu 22.04, 24.04, or 26.04." 3
+    [ "$(platform_field "$ROW" 12)" = eol ] &&
+        die E_OS "$(platform_field "$ROW" 13)" 3
+    PKG_MGR=$(platform_field "$ROW" 6)
+    CODENAME=$(platform_field "$ROW" 5)
+    EXPECTED_DISTRO=$(platform_field "$ROW" 8)
+    BOOTSTRAP_SHA256=$(bootstrap_sha "$(platform_field "$ROW" 10)")
     RELEASE_CODENAME=${UBUNTU_CODENAME:-${VERSION_CODENAME:-}}
     [ -z "$RELEASE_CODENAME" ] || [ "$RELEASE_CODENAME" = "$CODENAME" ] ||
         die E_OS "The OS version and codename do not match: $VERSION_ID / $RELEASE_CODENAME. Check the state of your OS upgrade." 3
@@ -26,6 +20,6 @@ detect_ubuntu() {
         amd64|arm64) ;;
         *) die E_ARCH "Unsupported CPU architecture: $ARCH. A 64-bit Ubuntu installation (amd64 or arm64) is required." 3 ;;
     esac
-    report_platform "Ubuntu $VERSION_ID ($CODENAME)"
+    report_platform "$(platform_field "$ROW" 11)"
 }
 

@@ -1,0 +1,46 @@
+# ROS 2 distributions accepted by --distro / GET_ROS2_DISTRO.
+#
+# Each [[distro]] entry is one (mode, distribution) pair the installer accepts.
+# The order of the entries is the order used in the "must be ..." messages, so
+# keep rolling first for the source script and the LTS releases in age order.
+# Edit this file, then run: sh build.sh
+#
+# Required keys:
+#   name     the distribution name
+#   mode     install (binary packages) | source (source-build setup)
+#   status   supported | eol
+
+[[distro]]
+name = "humble"
+mode = "install"
+status = "supported"
+
+[[distro]]
+name = "jazzy"
+mode = "install"
+status = "supported"
+
+[[distro]]
+name = "lyrical"
+mode = "install"
+status = "supported"
+
+[[distro]]
+name = "rolling"
+mode = "source"
+status = "supported"
+
+[[distro]]
+name = "humble"
+mode = "source"
+status = "supported"
+
+[[distro]]
+name = "jazzy"
+mode = "source"
+status = "supported"
+
+[[distro]]
+name = "lyrical"
+mode = "source"
+status = "supported"
