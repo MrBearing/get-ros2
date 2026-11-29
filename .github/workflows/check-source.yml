@@ -72,7 +72,9 @@ jobs:
           esac
           mkdir -p _ci/source-input
           case "$INSTALLER_SOURCE" in
-            repository) cp setup-source.sh _ci/source-input/setup-source.sh ;;
+            repository)
+              sh build.sh
+              cp setup-source.sh _ci/source-input/setup-source.sh ;;
             published) bash tests/fetch-installer.sh _ci/source-input/setup-source.sh setup-source.sh ;;
             *) exit 1 ;;
           esac

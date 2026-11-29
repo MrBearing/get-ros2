@@ -73,6 +73,8 @@ jobs:
           ref: ${{ needs.gate.outputs.sha }}
           path: release-source
           persist-credentials: false
+      - name: Generate the installer from the release sources
+        run: (cd release-source && sh build.sh)
       - uses: actions/configure-pages@v6
       - name: Prepare the tested files
         id: prepare

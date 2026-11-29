@@ -43,8 +43,10 @@ jobs:
         run: |
           case "$FEDORA_VERSION" in 43|44) ;; *) exit 1 ;; esac
           case "$INSTALLER_SOURCE" in repository|published) ;; *) exit 1 ;; esac
-      - name: Verify the generated tables against data/
-        run: python3 tools/generate_tables.py --check
+      - name: Generate the scripts from data/ and lib/
+        run: |
+          sh build.sh
+          python3 tools/generate_tables.py --check
       - name: Check the installer inside the target OS
         env:
           FEDORA_VERSION: ${{ inputs.fedora }}

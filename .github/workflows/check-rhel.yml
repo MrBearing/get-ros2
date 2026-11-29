@@ -39,8 +39,10 @@ jobs:
           case "$INSTALLER_SOURCE" in repository|published) ;; *) exit 1 ;; esac
           case "$RHEL_IMAGE" in rockylinux|quay.io/centos/centos) ;; *) exit 1 ;; esac
           case "$RHEL_TAG_PREFIX" in ''|stream) ;; *) exit 1 ;; esac
-      - name: Verify the generated tables against data/
-        run: python3 tools/generate_tables.py --check
+      - name: Generate the scripts from data/ and lib/
+        run: |
+          sh build.sh
+          python3 tools/generate_tables.py --check
       - name: Check the installer inside the target OS
         env:
           RHEL_VERSION: ${{ inputs.rhel }}

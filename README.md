@@ -111,7 +111,7 @@ A checksum verifies that the downloaded file matches the published checksum. It 
 
 These mappings follow the [official ROS installation guidance](https://www.ros.org/blog/getting-started/) and [REP-2000](https://www.ros.org/reps/rep-2000.html) (checked on 2026-11-26). The default variant is `desktop`, which includes RViz and demos. Use `ros-base` for servers or containers that do not need GUI tools.
 
-On RHEL-family systems the installer enables EPEL and the CodeReady Builder repository, installs the official `ros2-release` repository package, and checks that every ROS 2 dependency is available before installing. CentOS Stream 9 and 10 are supported through the same RHEL repositories; CentOS 7 is not supported. The official ROS 2 RPM repository publishes Fedora packages for source builds only, and no binary metapackages, so `install.sh` refuses Fedora and [setup-source.sh](setup-source.sh) supports it instead. Debian is not supported for binary installation for the same reason, and is supported for [source builds](#build-ros-2-from-source) instead.
+On RHEL-family systems the installer enables EPEL and the CodeReady Builder repository, installs the official `ros2-release` repository package, and checks that every ROS 2 dependency is available before installing. CentOS Stream 9 and 10 are supported through the same RHEL repositories; CentOS 7 is not supported. The official ROS 2 RPM repository publishes Fedora packages for source builds only, and no binary metapackages, so `install.sh` refuses Fedora and [setup-source.sh](https://get-ros2.com/setup-source.sh) supports it instead. Debian is not supported for binary installation for the same reason, and is supported for [source builds](#build-ros-2-from-source) instead.
 
 On Windows, run the script inside a supported Ubuntu installation on WSL 2. The installer detects and stops on native Windows, macOS, unsupported Linux distributions, Ubuntu derivatives, and 32-bit environments, and points to supported environments or the [official installation instructions](https://docs.ros.org/en/rolling/Installation.html). It does not reuse Ubuntu repositories on unverified operating systems.
 
@@ -178,7 +178,7 @@ For bash, use `source /opt/ros/jazzy/setup.bash`. For zsh, use `source /opt/ros/
 
 ## Build ROS 2 from source
 
-Use [setup-source.sh](setup-source.sh) to prepare a source-build environment instead of installing binary ROS 2 packages. It installs development tools and prepares rosdep, then prints the remaining checkout, dependency-resolution, and build commands. It does not build ROS 2 automatically.
+Use [setup-source.sh](https://get-ros2.com/setup-source.sh) to prepare a source-build environment instead of installing binary ROS 2 packages. It installs development tools and prepares rosdep, then prints the remaining checkout, dependency-resolution, and build commands. It does not build ROS 2 automatically.
 
 The source setup script defaults to **Rolling on Ubuntu 26.04, Debian 13 (trixie), or Fedora 44**, on amd64/arm64 and x86_64/aarch64. Run it as your normal development user with a writable home directory and sudo access:
 
@@ -333,7 +333,9 @@ On RHEL-family systems, `E_DEPENDENCY` also reports the exact packages that no e
 ## Repository layout
 
 `install.sh` and `setup-source.sh` are generated artifacts, so the published scripts stay
-self-contained and no remote shell library is sourced at runtime. Their sources live in `lib/`,
+self-contained and no remote shell library is sourced at runtime. They are **not committed**:
+`sh build.sh` regenerates them, and CI generates them on the runner host before the target OS
+containers verify them. Their sources live in `lib/`,
 grouped by role: `core/` holds the shared shell toolkit (`header.sh`, `say-die.sh`,
 `privileges.sh`, `run.sh`, `apt.sh`, …) that both scripts reuse verbatim, `bootstrap/` holds
 everything needed to reach a working ROS 2 repository (`detect-rhel.sh`, `usage-install.sh`,
@@ -344,20 +346,21 @@ order each script runs them, so the grouping documents the code without changing
 The OS support tables are data, not code. Humans edit them in `data/*.toml`
 (`platforms.toml`, `distros.toml`, `bootstrap.toml`, `profiles.toml`), and
 `tools/generate_tables.py` turns them into the shell tables under `lib/generated/` that the
-detect and parse-args fragments read. Generation is offline work: the published scripts already
+detect and parse-args fragments read. `lib/generated/` is generated output too, so it stays
+out of the repository. Generation is offline work: the published scripts already
 contain the result, so the target OS containers never need a TOML parser. Regenerating needs
 python3 3.11+ (`tomllib`), which is a development and CI dependency only.
 
 ```sh
 sh build.sh            # regenerate the tables from data/, then install.sh and setup-source.sh
-sh build.sh --check    # fail if a committed script drifted from its fragments
-python3 tools/generate_tables.py --check   # fail if a committed table is stale for data/
+sh build.sh --check    # fail if a generated script drifted from its fragments (generate first)
+python3 tools/generate_tables.py --check   # fail if a generated table is stale for data/
 bash tests/build-scripts.sh
 ```
 
-Edit fragments under `lib/` or tables under `data/`, run `sh build.sh`, and commit the
-regenerated files together. CI runs `sh build.sh --check` on every supported OS, and the
-`generate_tables.py --check` gate on the runner host, so a script that no longer matches `lib/`
+Edit fragments under `lib/` or tables under `data/`, then run `sh build.sh`; the generated
+files are outputs and are never committed. CI runs `sh build.sh` on the runner host, then
+`sh build.sh --check` on every supported OS, so a script that no longer matches `lib/`
 or a table that no longer matches `data/` fails the checks.
 
 ## License

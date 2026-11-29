@@ -1,2 +1,8 @@
 .devcontainer/
 _ci/
+
+# Generated artifacts. data/*.toml and lib/ are the sources; sh build.sh
+# regenerates everything below from them, so none of it is committed.
+install.sh
+setup-source.sh
+lib/generated/
