@@ -47,6 +47,7 @@ jobs:
         run: |
           sh build.sh
           python3 tools/generate_tables.py --check
+          bash tests/data-consistency.sh
       - name: Check the installer inside the target OS
         env:
           DEBIAN_CODENAME: ${{ inputs.debian }}

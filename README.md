@@ -356,12 +356,17 @@ sh build.sh            # regenerate the tables from data/, then install.sh and s
 sh build.sh --check    # fail if a generated script drifted from its fragments (generate first)
 python3 tools/generate_tables.py --check   # fail if a generated table is stale for data/
 bash tests/build-scripts.sh
+bash tests/data-consistency.sh
 ```
 
 Edit fragments under `lib/` or tables under `data/`, then run `sh build.sh`; the generated
 files are outputs and are never committed. CI runs `sh build.sh` on the runner host, then
 `sh build.sh --check` on every supported OS, so a script that no longer matches `lib/`
-or a table that no longer matches `data/` fails the checks.
+or a table that no longer matches `data/` fails the checks. `tests/data-consistency.sh`
+runs on the runner host too, and compares `data/` against the support tables in `README.md`
+and `index.html`, the `usage()` text of both scripts, and the inputs the CI workflows accept,
+so a new release cannot leave a document or a workflow behind. It skips itself where python3
+3.11+ is unavailable, which is every target OS container.
 
 ## License
 
