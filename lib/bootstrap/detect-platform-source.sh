@@ -17,17 +17,24 @@ detect_platform() {
         ubuntu) detect_ubuntu_source ;;
         debian) detect_debian_source ;;
         fedora) detect_fedora_source ;;
+        opensuse-tumbleweed|opensuse-leap) detect_opensuse_source ;;
         *)
-            die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. This installer supports Ubuntu LTS, Debian, and Fedora for source builds, and does not support RHEL-based distributions, Linux Mint, or other derivatives. Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3 ;;
+            die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. This installer supports Ubuntu LTS, Debian, Fedora, and openSUSE for source builds, and does not support RHEL-based distributions, Linux Mint, or other derivatives. Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3 ;;
     esac
-    if [ "$OS_IS_FEDORA" = 1 ]; then
-        # Fedora has no dpkg, and its os-release has no codename to query.
-        command -v dnf >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'dnf was not found. Run this installer in a standard Fedora environment.' 3
-        command -v rpm >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'rpm was not found. Run this installer in a standard Fedora environment.' 3
+    if [ "$OS_IS_FEDORA" = 1 ] || [ "$OS_IS_OPENSUSE" = 1 ]; then
+        # Neither Fedora nor openSUSE has dpkg, and neither os-release has a codename to query.
+        RPM_DISTRO=Fedora
+        [ "$OS_IS_OPENSUSE" = 1 ] && RPM_DISTRO=openSUSE
+        command -v rpm >/dev/null 2>&1 || die E_PACKAGE_MANAGER "rpm was not found. Run this installer in a standard $RPM_DISTRO environment." 3
+        if [ "$OS_IS_FEDORA" = 1 ]; then
+            command -v dnf >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'dnf was not found. Run this installer in a standard Fedora environment.' 3
+        else
+            command -v zypper >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'zypper was not found. Run this installer in a standard openSUSE environment.' 3
+        fi
         ARCH=$(uname -m) || die E_DETECTION 'Unable to detect the package architecture.' 3
         case "$ARCH" in
             x86_64|aarch64) ;;
-            *) die E_ARCH "Unsupported CPU architecture: $ARCH. A 64-bit Fedora installation (x86_64 or aarch64) is required." 3 ;;
+            *) die E_ARCH "Unsupported CPU architecture: $ARCH. A 64-bit $RPM_DISTRO installation (x86_64 or aarch64) is required." 3 ;;
         esac
     else
         command -v apt-get >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'apt-get was not found. Run this installer in a standard Ubuntu or Debian environment.' 3

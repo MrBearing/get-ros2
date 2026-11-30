@@ -4,7 +4,16 @@ prepare_source_environment() {
     # shellcheck disable=SC2016
     run_user 'Check the developer home directory' sh -c \
         'test -d "$HOME" && test -w "$HOME" || { echo "Permission denied: HOME must be an existing writable directory" >&2; exit 1; }'
-    if [ "$OS_IS_FEDORA" = 1 ]; then
+    if [ "$OS_IS_OPENSUSE" = 1 ]; then
+        zypper_refresh 'Update the OS package indexes'
+        # openSUSE ships no locale-gen, and its base images have no awk, compiler, or
+        # Python. gawk restores the tool preflight uses, glibc-locale provides the UTF-8
+        # locale the next steps export, and python3-pip supplies the ROS 2 developer
+        # tools the distribution does not package. There is no ROS 2 repository to add.
+        zypper_install 'Install prerequisite packages' \
+            gawk glibc-locale ca-certificates curl cmake git make patch wget gcc gcc-c++ \
+            python3 python3-devel python3-pip
+    elif [ "$OS_IS_FEDORA" = 1 ]; then
         dnf_makecache 'Update the OS package indexes'
         # Fedora has no locale-gen; the language pack ships the UTF-8 locales.
         dnf_install 'Install prerequisite packages' ca-certificates curl glibc-langpack-en
@@ -39,12 +48,19 @@ prepare_source_environment() {
     if [ "$OS_IS_FEDORA" = 1 ]; then
         say 'Fedora is a source-only target: the official ROS 2 repository publishes development tools, not ros-<distro>-* packages.'
     fi
-    if [ "$DISTRO" = humble ] && [ "$OS_IS_FEDORA" != 1 ]; then
+    if [ "$OS_IS_OPENSUSE" = 1 ]; then
+        say 'openSUSE is an experimental source-only target: the official ROS 2 repository publishes no openSUSE packages, so every ROS 2 dependency is built from source.'
+    fi
+    if [ "$DISTRO" = humble ] && [ "$OS_IS_FEDORA" != 1 ] && [ "$OS_IS_OPENSUSE" != 1 ]; then
         apt_install 'Upgrade systemd and udev packages on Ubuntu 22.04' \
             --only-upgrade systemd systemd-sysv udev libudev1 libsystemd0
     fi
     # Follow each distribution's official source-build prerequisites.
-    if [ "$OS_IS_FEDORA" = 1 ]; then
+    if [ "$OS_IS_OPENSUSE" = 1 ]; then
+        # openSUSE publishes no ros-dev-tools, no python3-pytest-* packages, and no
+        # ROS 2 developer tools, so pip supplies them. The names are the PyPI ones.
+        set -- rosdep vcstool colcon-core colcon-common-extensions colcon-ros
+    elif [ "$OS_IS_FEDORA" = 1 ]; then
         set -- cmake git python3-pip python3-pytest-cov ros-dev-tools
     else
         set -- build-essential cmake git python3-pip python3-pytest-cov ros-dev-tools
@@ -66,7 +82,21 @@ prepare_source_environment() {
                 set -- "$@" python3-flake8-blind-except python3-flake8-class-newline python3-flake8-deprecated
             fi ;;
     esac
-    if [ "$OS_IS_FEDORA" = 1 ]; then
+    if [ "$OS_IS_OPENSUSE" = 1 ]; then
+        # openSUSE publishes none of the python3-* development packages, so pip supplies
+        # the same tools under their PyPI names: python3-pytest-mock is pytest-mock.
+        PY_TOOLS=''
+        for PY_NAME in "$@"; do
+            PY_TOOLS="$PY_TOOLS${PY_TOOLS:+ }${PY_NAME#python3-}"
+        done
+        # Package names contain no spaces or glob characters, so the split is safe.
+        # shellcheck disable=SC2086
+        set -- $PY_TOOLS
+        # pip installs into the system interpreter, so every user's PATH finds the tools.
+        run_root "Install development tools for ROS 2 $DISTRO source builds" \
+            python3 -m pip install --quiet --no-input --break-system-packages \
+            --root-user-action=ignore "$@"
+    elif [ "$OS_IS_FEDORA" = 1 ]; then
         dnf_install "Install development tools for ROS 2 $DISTRO source builds" "$@"
     else
         apt_install "Install development tools for ROS 2 $DISTRO source builds" "$@"

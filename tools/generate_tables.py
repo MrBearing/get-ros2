@@ -51,10 +51,14 @@ PLATFORM_REQUIRED = (
     "label",
     "status",
 )
-PLATFORM_MATCH_MODES = ("release", "codename")
+PLATFORM_MATCH_MODES = ("release", "codename", "id")
 PLATFORM_STATUSES = ("supported", "eol")
 PLATFORM_MODES = ("install", "source", "both")
-PLATFORM_PKG_MGRS = ("apt", "dnf")
+PLATFORM_PKG_MGRS = ("apt", "dnf", "zypper")
+# A pkg_mgr whose distribution has no official ROS 2 repository package at all has
+# nothing to verify, so its rows carry no bootstrap_key. openSUSE is source-only
+# everywhere, and its development tools come from the distribution plus PyPI.
+NO_REPOSITORY_PKG_MGRS = ("zypper",)
 
 
 class DataError(Exception):
@@ -154,9 +158,17 @@ def validate_platforms(path: Path, rows: list[dict]) -> None:
         if not isinstance(row.get("rolling", False), bool):
             raise DataError(f"{path.relative_to(ROOT)}: {where}: rolling must be a boolean")
         if row["status"] == "supported":
-            for key in ("distro", "rolling", "bootstrap_key"):
+            required = ["distro", "rolling"]
+            if row["pkg_mgr"] not in NO_REPOSITORY_PKG_MGRS:
+                required.append("bootstrap_key")
+            for key in required:
                 if key not in row:
                     raise DataError(f"{path.relative_to(ROOT)}: {where}: supported rows need '{key}'")
+            if row["pkg_mgr"] in NO_REPOSITORY_PKG_MGRS and "bootstrap_key" in row:
+                raise DataError(
+                    f"{path.relative_to(ROOT)}: {where}: {row['pkg_mgr']} targets have no "
+                    "official ROS 2 repository package, so the row must not set 'bootstrap_key'"
+                )
         else:
             for key in ("message",):
                 if key not in row:

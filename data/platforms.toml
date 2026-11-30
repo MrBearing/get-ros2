@@ -4,11 +4,14 @@
 # Edit this file, then run: sh build.sh
 #
 # Required keys:
-#   id            ubuntu | rhel | debian | fedora
+#   id            ubuntu | rhel | debian | fedora | opensuse
 #   release       the value the installer matches, as a string ("22.04", "9")
 #   match         release   -> compare against $VERSION_ID
 #                 codename  -> compare against $VERSION_CODENAME (Debian)
-#   pkg_mgr       apt | dnf
+#                 id        -> the release is a fixed token the installer derives
+#                              from the id, not from $VERSION_ID (openSUSE
+#                              Tumbleweed reports a snapshot date there)
+#   pkg_mgr       apt | dnf | zypper
 #   mode          install   -> binary packages only
 #                 source    -> source-build setup only
 #                 both      -> both scripts accept this release
@@ -25,7 +28,9 @@
 #   rolling       true when ROS 2 rolling is supported on this release
 #                 (required when status = supported)
 #   bootstrap_key entry of data/bootstrap.toml used to verify the repository
-#                 package (required when status = supported)
+#                 package (required when status = supported, except for a
+#                 pkg_mgr whose distribution has no official ROS 2 repository
+#                 package at all: openSUSE, which is source-only everywhere)
 #   message       the E_OS message shown to the user
 #                 (required when status = eol)
 #
@@ -208,3 +213,43 @@ mode = "source"
 label = "Fedora 42"
 status = "eol"
 message = "Fedora 42 has no supported ROS 2 source-build target. Use Fedora 43 for ROS 2 Lyrical, or Fedora 44 for Rolling and Lyrical. Official instructions: https://docs.ros.org/en/rolling/Installation/Alternatives/Ubuntu-Development-Setup.html"
+
+# openSUSE has no official ROS 2 repository: packages.ros.org publishes deb and RPM
+# repositories for Ubuntu, Debian, Fedora, and RHEL only. rosdep supports openSUSE, so
+# the source build works, but every ROS 2 dependency is built from source and the
+# development tools come from openSUSE plus PyPI. That is why these rows carry no
+# bootstrap_key and are labelled experimental.
+# Tumbleweed reports a snapshot date in VERSION_ID, so it is matched by its id.
+[[platform]]
+id = "opensuse"
+release = "tumbleweed"
+match = "id"
+pkg_mgr = "zypper"
+mode = "source"
+distro = "lyrical"
+rolling = true
+label = "openSUSE Tumbleweed (experimental)"
+status = "supported"
+
+[[platform]]
+id = "opensuse"
+release = "16.1"
+major = "16"
+match = "release"
+pkg_mgr = "zypper"
+mode = "source"
+distro = "lyrical"
+rolling = false
+label = "openSUSE Leap 16.1 (experimental)"
+status = "supported"
+
+[[platform]]
+id = "opensuse"
+release = "15.6"
+major = "15"
+match = "release"
+pkg_mgr = "zypper"
+mode = "source"
+label = "openSUSE Leap 15.6"
+status = "eol"
+message = "openSUSE Leap 15.x has no supported ROS 2 source-build target. Use openSUSE Leap 16.1 for ROS 2 Lyrical, or openSUSE Tumbleweed for Rolling and Lyrical. Official instructions: https://docs.ros.org/en/rolling/Installation/Alternatives/Ubuntu-Development-Setup.html"

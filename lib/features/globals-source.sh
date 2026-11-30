@@ -13,6 +13,7 @@ BOOTSTRAP_VERSION=1.3.0
 OS_IS_UBUNTU=0
 OS_IS_DEBIAN=0
 OS_IS_FEDORA=0
+OS_IS_OPENSUSE=0
 # The BOOTSTRAP_SHA256_* pins live in lib/generated/bootstrap-table.sh, which
 # build.sh generates from data/bootstrap.toml.
 

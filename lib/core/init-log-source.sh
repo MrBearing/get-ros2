@@ -8,6 +8,8 @@ init_log() {
     trap cleanup 0
     if [ "${OS_IS_FEDORA:-0}" = 1 ]; then
         REPAIR_HINT='sudo dnf -y distro-sync'
+    elif [ "${OS_IS_OPENSUSE:-0}" = 1 ]; then
+        REPAIR_HINT='sudo zypper --non-interactive verify'
     else
         REPAIR_HINT='sudo dpkg --configure -a'
     fi
