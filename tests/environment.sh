@@ -24,7 +24,7 @@ case "$name:$*" in
 esac
 MOCK
 chmod +x "$root/bin/mock"
-for tool in uname dpkg apt-get sudo id curl dpkg-query locale-gen add-apt-repository rosdep runuser dnf rpm df flock; do
+for tool in uname dpkg apt-get sudo id curl dpkg-query locale-gen add-apt-repository rosdep runuser dnf zypper rpm df flock; do
     ln -s mock "$root/bin/$tool"
 done
 export PATH="$root/bin:$PATH"
@@ -38,6 +38,7 @@ contains() { grep -Fq -- "$2" "$root/$1" || fail "Missing $2 in $1"; }
 set_os() { printf 'ID=ubuntu\nVERSION_ID=%s\nVERSION_CODENAME=%s\n' "$1" "$2" > "$root/os-release"; }
 set_os_debian() { printf 'ID=debian\nVERSION_ID=%s\nVERSION_CODENAME=%s\n' "$1" "$2" > "$root/os-release"; }
 set_os_fedora() { printf 'ID=fedora\nVERSION_ID=%s\n' "$1" > "$root/os-release"; }
+set_os_opensuse() { printf 'ID=%s\nVERSION_ID=%s\n' "$1" "$2" > "$root/os-release"; }
 run() {
     local expected=$1 script=$2 status=0
     shift 2
@@ -210,6 +211,42 @@ for shell in "${shells[@]}"; do
                 run 3 "$script" GET_ROS2_DISTRO=lyrical -- --dry-run
                 contains stderr 'ERROR E_OS:'
                 pass "unsupported Fedora release rejected by environment: $shell / $script / $version"
+            done
+            # openSUSE is matched by its os-release id: Tumbleweed reports a snapshot date.
+            for spec in 'opensuse-tumbleweed|20260101|tumbleweed|openSUSE Tumbleweed (experimental)|lyrical' \
+                'opensuse-tumbleweed|20260101|tumbleweed|openSUSE Tumbleweed (experimental)|rolling' \
+                'opensuse-leap|16.1|16.1|openSUSE Leap 16.1 (experimental)|lyrical'; do
+                IFS='|' read -r os_id version release label distro <<< "$spec"
+                set_os_opensuse "$os_id" "$version"
+                for TEST_ENV_ARCH in amd64 arm64; do
+                    run 0 "$script" "GET_ROS2_DISTRO=$distro" -- --dry-run
+                    selected "$script" "$distro"
+                    contains stdout "Detected: $label"
+                    pass "openSUSE environment selection: $shell / $script / $release / $TEST_ENV_ARCH / $distro"
+                done
+            done
+            set_os_opensuse opensuse-tumbleweed 20260101
+            run 0 "$script" -- --dry-run
+            selected "$script" rolling
+            pass "openSUSE default environment uses Rolling: $shell / $script"
+            set_os_opensuse opensuse-leap 16.1
+            run 3 "$script" GET_ROS2_DISTRO= -- --dry-run
+            contains stderr 'ERROR E_DISTRO:'
+            pass "empty openSUSE source environment requires explicit selection: $shell / $script / 16.1"
+            set_os_opensuse opensuse-leap 16.1
+            run 3 "$script" GET_ROS2_DISTRO=rolling -- --dry-run
+            contains stderr 'ERROR E_DISTRO:'
+            contains stderr 'Rolling source setup requires openSUSE Tumbleweed'
+            pass "Rolling rejected on openSUSE Leap 16.1 by environment: $shell / $script"
+            set_os_opensuse opensuse-tumbleweed 20260101
+            run 3 "$script" GET_ROS2_DISTRO=humble -- --dry-run
+            contains stderr 'ERROR E_DISTRO:'
+            pass "openSUSE-incompatible environment distro rejected: $shell / $script"
+            for version in 15.6 16.0 16.2; do
+                set_os_opensuse opensuse-leap "$version"
+                run 3 "$script" GET_ROS2_DISTRO=lyrical -- --dry-run
+                contains stderr 'ERROR E_OS:'
+                pass "unsupported openSUSE release rejected by environment: $shell / $script / $version"
             done
         fi
     done

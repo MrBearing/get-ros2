@@ -36,6 +36,9 @@ case "$name" in
     dnf)
         [[ $LC_ALL == C && $DEBIAN_FRONTEND == noninteractive ]]
         [[ -z $(cat) ]] ;;
+    zypper)
+        [[ $LC_ALL == C && $DEBIAN_FRONTEND == noninteractive ]]
+        [[ -z $(cat) ]] ;;
     id)
         if [[ $1 == -un ]]; then echo developer
         elif [[ $# == 2 ]]; then echo 1000
@@ -57,12 +60,12 @@ case "$name" in
             --version) echo 'rosdep test version' ;;
             *) exit 99 ;;
         esac ;;
-    cc|c++|cmake|git|vcs|colcon|locale-gen|add-apt-repository) ;;
+    cc|c++|cmake|git|vcs|colcon|locale-gen|add-apt-repository|python3) ;;
     *) exit 99 ;;
 esac
 MOCK
 chmod +x "$root/bin/mock"
-for tool in uname dpkg dpkg-query rpm dnf id getent runuser sudo curl apt-get rosdep cc c++ cmake git vcs colcon locale-gen add-apt-repository; do ln -s mock "$root/bin/$tool"; done
+for tool in uname dpkg dpkg-query rpm dnf zypper id getent runuser sudo curl apt-get rosdep cc c++ cmake git vcs colcon locale-gen add-apt-repository python3; do ln -s mock "$root/bin/$tool"; done
 export PATH="$root/bin:$PATH"
 sha=$(printf 'test repository package\n' | sha256sum); sha=${sha%% *}
 sed -E -e "s|/etc/os-release|$root/os-release|g" \
@@ -287,6 +290,80 @@ for shell in "${shells[@]}"; do
         absent calls dnf
         pass "Fedora rejects an unsupported release: $shell / $version"
     done
+    # openSUSE has no official ROS 2 repository at all, so the installer must add no
+    # repository package and must supply the developer tools through pip.
+    for spec in 'opensuse-tumbleweed|20260101|tumbleweed|openSUSE Tumbleweed (experimental)|rolling' \
+        'opensuse-tumbleweed|20260101|tumbleweed|openSUSE Tumbleweed (experimental)|lyrical' \
+        'opensuse-leap|16.1|16.1|openSUSE Leap 16.1 (experimental)|lyrical'; do
+        IFS='|' read -r os_id version release label distro <<< "$spec"
+        for arch in x86_64 aarch64; do
+            reset "ARCH=$arch"
+            printf 'ID=%s\nVERSION_ID=%s\n' "$os_id" "$version" > "$root/os-release"
+            run 0 "$shell" "$root/setup.sh" --yes --distro "$distro"
+            contains stdout "Detected: $label / $arch"
+            contains calls 'zypper --non-interactive -q refresh'
+            contains calls 'zypper --non-interactive -q install -y gawk glibc-locale'
+            contains calls 'python3 -m pip install --quiet --no-input --break-system-packages'
+            contains calls 'pip install --quiet --no-input --break-system-packages --root-user-action=ignore rosdep vcstool colcon-core colcon-common-extensions colcon-ros'
+            contains calls "rosdep update --rosdistro $distro"
+            contains stdout 'openSUSE is an experimental source-only target'
+            contains stdout "ROS 2 $distro source-build environment setup completed."
+            contains stdout "https://raw.githubusercontent.com/ros2/ros2/$distro/ros2.repos"
+            # PyPI names replace the distribution packages openSUSE does not publish.
+            contains calls 'mypy pytest pytest-mock pytest-repeat pytest-rerunfailures pytest-timeout pytest-runner'
+            absent calls python3-mypy
+            absent calls python3-pytest
+            absent calls 'locale-gen'
+            absent calls 'apt-get'
+            absent calls 'dpkg'
+            absent calls dnf
+            absent calls 'add-apt-repository'
+            absent calls 'ros2-release'
+            absent calls 'ros-dev-tools'
+            absent calls 'build-essential'
+            absent calls "ros-$distro-desktop"
+            absent calls 'vcs import'
+            absent calls 'colcon build'
+            [[ -f $HOME/cache-updated ]]
+            pass "openSUSE source setup: $shell / $release / $arch / $distro"
+        done
+    done
+    for spec in 'opensuse-tumbleweed|20260101|tumbleweed|humble' 'opensuse-tumbleweed|20260101|tumbleweed|jazzy' \
+        'opensuse-leap|16.1|16.1|rolling' 'opensuse-leap|16.1|16.1|humble' 'opensuse-leap|16.1|16.1|jazzy'; do
+        IFS='|' read -r os_id version release distro <<< "$spec"
+        reset
+        printf 'ID=%s\nVERSION_ID=%s\n' "$os_id" "$version" > "$root/os-release"
+        run 3 "$shell" "$root/setup.sh" --yes --distro "$distro"
+        contains stderr 'ERROR E_DISTRO:'
+        absent calls zypper
+        pass "openSUSE rejects an unsupported distribution: $shell / $release / $distro"
+    done
+    for selection in default explicit; do
+        reset
+        printf 'ID=opensuse-leap\nVERSION_ID=16.1\n' > "$root/os-release"
+        arguments=(--yes)
+        [[ $selection != explicit ]] || arguments+=(--distro rolling)
+        run 3 "$shell" "$root/setup.sh" "${arguments[@]}"
+        contains stderr 'Rolling source setup requires openSUSE Tumbleweed'
+        contains stderr 'explicitly select --distro lyrical'
+        absent calls zypper
+        pass "Rolling rejects openSUSE Leap 16.1 before changes: $shell / $selection"
+    done
+    reset
+    printf 'ID=opensuse-leap\nVERSION_ID=15.6\n' > "$root/os-release"
+    run 3 "$shell" "$root/setup.sh" --yes --distro lyrical
+    contains stderr 'ERROR E_OS:'
+    contains stderr 'openSUSE Leap 15.x has no supported ROS 2 source-build target'
+    absent calls zypper
+    pass "openSUSE Leap 15.6 is rejected as end of life: $shell"
+    for version in 15.5 16.0 16.2; do
+        reset
+        printf 'ID=opensuse-leap\nVERSION_ID=%s\n' "$version" > "$root/os-release"
+        run 3 "$shell" "$root/setup.sh" --yes --distro lyrical
+        contains stderr 'ERROR E_OS:'
+        absent calls zypper
+        pass "openSUSE rejects an unsupported release: $shell / $version"
+    done
     for answer in y yes no empty invalid eof; do
         reset
         # Reuse the terminal driver with this script's completion message.
@@ -430,12 +507,12 @@ for os_id in centos rocky almalinux; do
     absent calls apt-get
     pass "RHEL-family source build rejected: $os_id"
 done
-for os_id in opensuse-leap arch gentoo nixos slackware alpine; do
+for os_id in arch gentoo nixos slackware alpine; do
     reset
     printf 'ID=%s\nVERSION_ID=1\nVERSION_CODENAME=release\n' "$os_id" > "$root/os-release"
     run 3 sh "$root/setup.sh" --yes
     contains stderr 'ERROR E_OS:'
-    contains stderr 'supports Ubuntu LTS, Debian, and Fedora for source builds'
+    contains stderr 'supports Ubuntu LTS, Debian, Fedora, and openSUSE for source builds'
     absent calls dnf
     absent calls apt-get
     pass "rosdep-known distribution rejected for source builds: $os_id"

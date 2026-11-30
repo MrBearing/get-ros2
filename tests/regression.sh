@@ -233,7 +233,7 @@ contains stderr 'ERROR E_DISTRO:'
 read_only
 pass 'incompatible ROS distribution on RHEL'
 
-for spec in '12 bookworm debian' '43 43 fedora'; do
+for spec in '12 bookworm debian' '43 43 fedora' '20260101 20260101 opensuse-tumbleweed'; do
     reset
     read -r version codename os_id <<< "$spec"
     set_os "$version" "$codename" "$os_id"
@@ -262,6 +262,23 @@ contains stderr 'ERROR E_OS:'
 contains stderr 'publishes Fedora as a source build target only'
 read_only
 pass 'Fedora has no binary packages even for a source-only distribution'
+# openSUSE has no official ROS 2 repository at all, so the binary installer must
+# point at the source setup script instead of a repository.
+reset
+set_os 20260101 20260101 opensuse-tumbleweed
+run 3 /bin/sh "$root/install.sh" --yes
+contains stderr 'ERROR E_OS:'
+contains stderr 'publishes no openSUSE packages at all'
+contains stderr 'setup-source.sh'
+read_only
+pass 'openSUSE has no binary packages in any distribution'
+reset
+set_os 16.1 16.1 opensuse-leap
+run 3 /bin/sh "$root/install.sh" --yes --distro lyrical
+contains stderr 'ERROR E_OS:'
+contains stderr 'publishes no openSUSE packages at all'
+read_only
+pass 'openSUSE Leap has no binary packages even for a source-only distribution'
 
 for command in dnf rpm; do
     reset
