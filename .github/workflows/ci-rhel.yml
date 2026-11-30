@@ -1,0 +1,48 @@
+name: CI RHEL family
+
+# One matrix over the RHEL-family releases data/platforms.toml supports: Rocky
+# Linux for every supported major version, CentOS Stream for 9 and newer.
+# .github/scripts/rhel-matrix.sh derives the matrix from data/, so a new release
+# needs no workflow file.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  matrix:
+    name: Build the RHEL matrix
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Derive the matrix from data/platforms.toml
+        id: matrix
+        run: printf 'matrix=%s\n' "$(bash .github/scripts/rhel-matrix.sh repository)" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: matrix
+    name: ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.matrix.outputs.matrix) }}
+    uses: ./.github/workflows/check-rhel.yml
+    with:
+      rhel: ${{ matrix.rhel }}
+      source: repository
+      image: ${{ matrix.image }}
+      tag_prefix: ${{ matrix.tag_prefix }}

@@ -169,13 +169,16 @@ write("source-defaults.tsv", [
     for row in source
 ])
 
-# README badge table and the workflow files it links to.
+# README badge table and the workflow files it links to. RHEL is badged through
+# the consolidated matrix workflows, which cover every supported release.
 badges = []
 for row in platforms:
     if not supported(row):
         continue
     stem = workflow_stem(row)
     binary_install = row["mode"] in ("install", "both")
+    if row["id"] == "rhel":
+        stem = "rhel"
     badges.append(
         "\t".join([
             badge_key(row),
@@ -184,6 +187,18 @@ for row in platforms:
         ])
     )
 write("badges.tsv", badges)
+
+# The RHEL matrix .github/scripts/rhel-matrix.sh must emit: one Rocky Linux row
+# per supported release, plus a CentOS Stream row for RHEL 9 and newer.
+matrix = []
+for row in binary:
+    if row["id"] != "rhel":
+        continue
+    n = row["release"]
+    matrix.append(f"{n}|rockylinux||RHEL {n}")
+    if centos(n):
+        matrix.append(f"{n}|quay.io/centos/centos|stream|CentOS Stream {n}")
+write("rhel-matrix.tsv", sorted(matrix))
 
 # CI input validation lists in the reusable check-*.yml workflows.
 def release_list(rows_, key):
@@ -197,13 +212,14 @@ write("ci-lists.tsv", [
     f"rhel\t{release_list([r for r in binary if r['id'] == 'rhel'], 'release')}",
 ])
 
-# Wrapper workflow inputs: one expected line per (file, input, value).
+# Wrapper workflow inputs: one expected line per (file, input, value). RHEL is
+# covered by the matrix workflows instead of a wrapper per release.
 wrappers = []
 for row in platforms:
-    if not supported(row):
+    if not supported(row) or row["id"] == "rhel":
         continue
     stem = workflow_stem(row)
-    key = {"ubuntu": "ubuntu", "debian": "debian", "fedora": "fedora", "rhel": "rhel"}[row["id"]]
+    key = {"ubuntu": "ubuntu", "debian": "debian", "fedora": "fedora"}[row["id"]]
     value = row["codename"] if row["id"] == "debian" else row["release"]
     wrappers.append(f"ci-{stem}.yml\t{key}\t{value}")
     if row["mode"] in ("install", "both"):
@@ -349,12 +365,36 @@ for file in "$root"/.github/workflows/ci-*.yml; do
     grep -q 'source: repository' "$file" ||
         fail "$(basename "$file") must check the repository installer"
 done
-for file in "$root"/.github/workflows/published-ubuntu-*.yml "$root"/.github/workflows/published-rhel-*.yml \
-    "$root"/.github/workflows/published-centos-stream-*.yml; do
+for file in "$root"/.github/workflows/published-ubuntu-*.yml "$root"/.github/workflows/published-rhel.yml; do
     grep -q 'source: published' "$file" ||
         fail "$(basename "$file") must check the published installer"
 done
+# The RHEL matrix workflows drive check-rhel.yml from the generated matrix.
+for file in ci-rhel.yml published-rhel.yml; do
+    grep -q 'fromJSON(needs.matrix.outputs.matrix)' "$root/.github/workflows/$file" ||
+        fail "$file must build its matrix from the generated output"
+    grep -q 'uses: ./.github/workflows/check-rhel.yml' "$root/.github/workflows/$file" ||
+        fail "$file must reuse check-rhel.yml"
+done
 pass "wrapper workflows pass the inputs data/platforms.toml describes"
+
+# 7b. rhel-matrix.sh emits exactly the RHEL-family releases data/ supports.
+if command -v python3 >/dev/null 2>&1 &&
+    python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' >/dev/null 2>&1; then
+    for mode in repository published; do
+        bash "$root/.github/scripts/rhel-matrix.sh" "$mode" |
+            python3 -c '
+import json, sys
+for entry in json.load(sys.stdin):
+    print("|".join([
+        entry["rhel"], entry["image"], entry["tag_prefix"], entry["label"],
+    ]))
+' | sort > "$work/rhel-matrix-$mode.txt"
+        same_rows "$work/rhel-matrix-$mode.txt" "$work/rhel-matrix.tsv" \
+            "rhel-matrix.sh $mode"
+    done
+    pass "rhel-matrix.sh emits the RHEL-family releases data/platforms.toml supports"
+fi
 
 # 8. Published source-build workflows target supported pairs.
 pair_count=0

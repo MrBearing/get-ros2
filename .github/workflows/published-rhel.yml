@@ -1,0 +1,46 @@
+name: Published RHEL family
+
+# Nightly check of the installer published on get-ros2.com against every
+# RHEL-family release data/platforms.toml supports. The matrix comes from
+# .github/scripts/rhel-matrix.sh, so the supported releases stay in data/.
+
+on:
+  schedule:
+    - cron: '16 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  matrix:
+    name: Build the RHEL matrix
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Derive the matrix from data/platforms.toml
+        id: matrix
+        run: printf 'matrix=%s\n' "$(bash .github/scripts/rhel-matrix.sh published)" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: matrix
+    name: ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.matrix.outputs.matrix) }}
+    uses: ./.github/workflows/check-rhel.yml
+    with:
+      rhel: ${{ matrix.rhel }}
+      source: published
+      image: ${{ matrix.image }}
+      tag_prefix: ${{ matrix.tag_prefix }}
