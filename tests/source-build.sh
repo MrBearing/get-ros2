@@ -26,6 +26,9 @@ case "${ID:?Unsupported container image:} $VERSION_ID:${SOURCE_BUILD_DISTRO:-}" 
     fedora\ 43:|fedora\ 43:lyrical) distro=lyrical ;;
     fedora\ 44:) distro=rolling ;;
     fedora\ 44:lyrical|fedora\ 44:rolling) distro=$SOURCE_BUILD_DISTRO ;;
+    # Tumbleweed reports a snapshot date as VERSION_ID, so only its id identifies it.
+    opensuse-tumbleweed\ *) distro=${SOURCE_BUILD_DISTRO:-rolling} ;;
+    opensuse-leap\ 16.1:|opensuse-leap\ 16.1:lyrical) distro=lyrical ;;
     *) echo 'Unsupported OS/source distribution combination.' >&2; exit 2 ;;
 esac
 setup_args=(--yes --distro "$distro")
@@ -41,6 +44,9 @@ if [[ $phase != build ]]; then
         # The setup script installs the ROS 2 toolchain; only these test helpers are extra.
         # util-linux provides runuser, and time reports the build measurements.
         dnf -y install sudo time util-linux
+    elif [[ $ID == opensuse-tumbleweed || $ID == opensuse-leap ]]; then
+        zypper --non-interactive -q refresh
+        zypper --non-interactive -q install -y sudo time util-linux shadow
     else
         apt-get -o APT::Update::Error-Mode=any update
         apt-get install -y --no-install-recommends sudo ca-certificates time

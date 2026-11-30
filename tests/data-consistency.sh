@@ -86,7 +86,10 @@ def os_label(row):
         return label + (f", CentOS Stream {n}" if centos(n) else "")
     if row["id"] == "debian":
         return f"Debian {row['major']} ({row['codename']})"
-    return f"Fedora {row['release']}"
+    if row["id"] == "fedora":
+        return f"Fedora {row['release']}"
+    # openSUSE labels carry the experimental marker, so the data row is the label.
+    return row["label"]
 
 
 def html_label(row):
@@ -116,6 +119,11 @@ def workflow_stem(row):
         return f"debian-{row['codename']}"
     if row["id"] == "fedora":
         return f"fedora-{row['release']}"
+    if row["id"] == "opensuse":
+        # Tumbleweed is named after the rolling distribution; Leap releases are numbered.
+        release = row["release"]
+        suffix = "tumbleweed" if release == "tumbleweed" else f"leap-{slug(row)}"
+        return f"opensuse-{suffix}"
     return f"rhel-{row['release']}"
 
 
@@ -209,6 +217,7 @@ write("ci-lists.tsv", [
     f"ubuntu\t{release_list([r for r in binary if r['id'] == 'ubuntu'], 'release')}",
     f"debian\t{release_list([r for r in source if r['id'] == 'debian'], 'codename')}",
     f"fedora\t{release_list([r for r in source if r['id'] == 'fedora'], 'release')}",
+    f"opensuse\t{release_list([r for r in source if r['id'] == 'opensuse'], 'release')}",
     f"rhel\t{release_list([r for r in binary if r['id'] == 'rhel'], 'release')}",
 ])
 
@@ -219,7 +228,7 @@ for row in platforms:
     if not supported(row) or row["id"] == "rhel":
         continue
     stem = workflow_stem(row)
-    key = {"ubuntu": "ubuntu", "debian": "debian", "fedora": "fedora"}[row["id"]]
+    key = {"ubuntu": "ubuntu", "debian": "debian", "fedora": "fedora", "opensuse": "opensuse"}[row["id"]]
     value = row["codename"] if row["id"] == "debian" else row["release"]
     wrappers.append(f"ci-{stem}.yml\t{key}\t{value}")
     if row["mode"] in ("install", "both"):
@@ -346,6 +355,7 @@ while IFS=$'\t' read -r id expected; do
         ubuntu) var=UBUNTU_VERSION ;;
         debian) var=DEBIAN_CODENAME ;;
         fedora) var=FEDORA_VERSION ;;
+        opensuse) var=OPENSUSE_RELEASE ;;
         rhel) var=RHEL_VERSION ;;
     esac
     actual=$(grep -o "case \"\$$var\" in [^)]*)" "$root/.github/workflows/check-$id.yml" |
@@ -402,7 +412,7 @@ for file in "$root"/.github/workflows/published-source-*.yml; do
     name=$(basename "$file")
     os_id=""
     os_value=""
-    for candidate in ubuntu debian fedora; do
+    for candidate in ubuntu debian fedora opensuse; do
         line=$(grep -E "^[[:space:]]+$candidate:" "$file" | head -1 || true)
         [ -n "$line" ] || continue
         os_id=$candidate
@@ -422,7 +432,7 @@ done
 [ "$pair_count" -gt 0 ] || fail 'no published source-build workflows found'
 while IFS='|' read -r id release distro; do
     [ "$distro" = "rolling" ] && continue
-    matches=$(grep -lE "^[[:space:]]+(ubuntu|debian|fedora): '$release'$" \
+    matches=$(grep -lE "^[[:space:]]+(ubuntu|debian|fedora|opensuse): '$release'$" \
         "$root"/.github/workflows/published-source-*.yml 2>/dev/null || true)
     [ -n "$matches" ] || fail "no published source-build workflow covers $id $release ($distro)"
 done < "$work/source-pairs.tsv"
@@ -494,11 +504,11 @@ pass "README option tables match data/distros.toml and data/profiles.toml"
 
 # 13. Source-only platforms are documented as source-only, and the rolling
 # targets in the generated table are the releases data/ marks rolling.
-for id in debian fedora; do
+for id in debian fedora opensuse; do
     grep -qF -- "Source build only" "$readme" || fail "README must mark $id as source build only"
 done
-grep -qF -- "Fedora and Debian are not supported for binary installation" "$html" ||
-    fail "index.html must state that Fedora and Debian are source-only"
+grep -qF -- "Fedora, Debian, and openSUSE are not supported for binary installation" "$html" ||
+    fail "index.html must state that Fedora, Debian, and openSUSE are source-only"
 grep -qF -- "is supported for [source builds](#build-ros-2-from-source)" "$readme" ||
     fail "README must point Fedora at source builds"
 sed -n '/^platform_rolling_target() {/,/^}/p' "$root/lib/generated/platform-table.sh" |

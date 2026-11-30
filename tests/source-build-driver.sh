@@ -179,7 +179,39 @@ pass 'unsupported Fedora release rejected before Docker'
 SOURCE_BUILD_OS=arch SOURCE_BUILD_OS_VERSION=44 SOURCE_BUILD_DISTRO=''
 run 2
 [[ ! -s $TEST_DOCKER_CALLS ]]
-grep -Fq 'SOURCE_BUILD_OS must be ubuntu, debian, or fedora' "$sandbox/stderr"
+grep -Fq 'SOURCE_BUILD_OS must be ubuntu, debian, fedora, or opensuse' "$sandbox/stderr"
 pass 'unsupported OS family rejected before Docker'
+export SOURCE_BUILD_OS=opensuse SOURCE_BUILD_OS_VERSION=tumbleweed SOURCE_BUILD_DISTRO=''
+run 0
+grep -Fq 'opensuse/tumbleweed:latest bash' "$TEST_DOCKER_CALLS"
+grep -Fq 'SOURCE_BUILD_DISTRO=rolling' "$TEST_DOCKER_CALLS"
+[[ $(grep -c '^run ' "$TEST_DOCKER_CALLS") == 1 ]]
+pass 'openSUSE Tumbleweed defaults to the Rolling source build'
+SOURCE_BUILD_DISTRO=lyrical SOURCE_BUILD_CACHE_MODE=on SOURCE_BUILD_ACTION=prepare
+run 0
+grep -Fq 'SOURCE_BUILD_DISTRO=lyrical' "$TEST_DOCKER_CALLS"
+grep -Fq 'source-build-prepare:/home/builder/ros2_lyrical/exact.repos' "$TEST_DOCKER_CALLS"
+pass 'openSUSE Tumbleweed supports Lyrical and prepared snapshot collection'
+SOURCE_BUILD_OS_VERSION=16.1 SOURCE_BUILD_DISTRO=''
+run 0
+grep -Fq 'opensuse/leap:16.1 bash' "$TEST_DOCKER_CALLS"
+grep -Fq 'SOURCE_BUILD_DISTRO=lyrical' "$TEST_DOCKER_CALLS"
+pass 'openSUSE Leap 16.1 defaults to Lyrical'
+SOURCE_BUILD_DISTRO=lyrical
+run 0
+grep -Fq 'SOURCE_BUILD_DISTRO=lyrical' "$TEST_DOCKER_CALLS"
+pass 'openSUSE Leap 16.1 supports Lyrical'
+for combination in '16.1 rolling' '16.1 humble' 'tumbleweed jazzy' 'tumbleweed invalid'; do
+    read -r SOURCE_BUILD_OS_VERSION SOURCE_BUILD_DISTRO <<< "$combination"
+    run 2
+    [[ ! -s $TEST_DOCKER_CALLS ]]
+    grep -Fq 'Unsupported openSUSE/source distribution combination' "$sandbox/stderr"
+    pass "unsupported openSUSE source selection rejected before Docker: $combination"
+done
+SOURCE_BUILD_OS_VERSION=15.6 SOURCE_BUILD_DISTRO=''
+run 2
+[[ ! -s $TEST_DOCKER_CALLS ]]
+grep -Fq 'SOURCE_BUILD_OS_VERSION must be tumbleweed or 16.1 for openSUSE' "$sandbox/stderr"
+pass 'unsupported openSUSE release rejected before Docker'
 unset SOURCE_BUILD_OS SOURCE_BUILD_OS_VERSION
 printf 'Passed %s build orchestration cases\n' "$count"

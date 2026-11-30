@@ -5,7 +5,7 @@ set -euo pipefail
 # Ubuntu shorthand so existing callers keep working.
 os=${SOURCE_BUILD_OS:-ubuntu}
 os_version=${SOURCE_BUILD_OS_VERSION:-${UBUNTU_VERSION:-}}
-case "$os" in ubuntu|debian|fedora) ;; *) echo 'SOURCE_BUILD_OS must be ubuntu, debian, or fedora.' >&2; exit 2 ;; esac
+case "$os" in ubuntu|debian|fedora|opensuse) ;; *) echo 'SOURCE_BUILD_OS must be ubuntu, debian, fedora, or opensuse.' >&2; exit 2 ;; esac
 if [[ $os == ubuntu ]]; then
     case ${os_version:-} in 22.04|24.04|26.04) ;; *) echo 'UBUNTU_VERSION must be 22.04, 24.04, or 26.04.' >&2; exit 2 ;; esac
     case "$os_version:${SOURCE_BUILD_DISTRO:-}" in
@@ -22,7 +22,7 @@ elif [[ $os == debian ]]; then
         trixie:|trixie:lyrical|trixie:rolling) distro=${SOURCE_BUILD_DISTRO:-rolling} ;;
         *) echo 'Unsupported Debian/source distribution combination.' >&2; exit 2 ;;
     esac
-else
+elif [[ $os == fedora ]]; then
     # Fedora's repository publishes one release series per Fedora release, matching setup-source.sh.
     case ${os_version:-} in 43|44) ;; *) echo 'SOURCE_BUILD_OS_VERSION must be 43 or 44 for Fedora.' >&2; exit 2 ;; esac
     case "$os_version:${SOURCE_BUILD_DISTRO:-}" in
@@ -30,6 +30,20 @@ else
         43:|43:lyrical) distro=lyrical ;;
         *) echo 'Unsupported Fedora/source distribution combination.' >&2; exit 2 ;;
     esac
+else
+    # openSUSE has no ROS 2 repository package, so the image name differs from the OS shorthand.
+    case ${os_version:-} in tumbleweed|16.1) ;; *) echo 'SOURCE_BUILD_OS_VERSION must be tumbleweed or 16.1 for openSUSE.' >&2; exit 2 ;; esac
+    case "$os_version:${SOURCE_BUILD_DISTRO:-}" in
+        tumbleweed:|tumbleweed:lyrical|tumbleweed:rolling) distro=${SOURCE_BUILD_DISTRO:-rolling} ;;
+        16.1:|16.1:lyrical) distro=lyrical ;;
+        *) echo 'Unsupported openSUSE/source distribution combination.' >&2; exit 2 ;;
+    esac
+fi
+# The container image to run: "$os:$os_version" everywhere except openSUSE, whose
+# published images are named after the distribution rather than the data/ id.
+base_image=$os:$os_version
+if [[ $os == opensuse ]]; then
+    if [[ $os_version == tumbleweed ]]; then base_image=opensuse/tumbleweed:latest; else base_image=opensuse/leap:16.1; fi
 fi
 profile=${SOURCE_BUILD_PROFILE:-auto}
 cache=${SOURCE_BUILD_CACHE_MODE:-off}
@@ -65,7 +79,7 @@ collect() {
 # Keep the direct uncached invocation available for local checks.
 if [[ $action == all && $cache == off && $profile != benchmark ]]; then
     docker run --name source-build "${common[@]}" "${settings[@]}" -e SOURCE_BUILD_CACHE=off \
-        -e SOURCE_BUILD_PROFILE="$profile" "$os:$os_version" bash tests/source-build.sh "$installer"
+        -e SOURCE_BUILD_PROFILE="$profile" "$base_image" bash tests/source-build.sh "$installer"
     exit 0
 fi
 image=get-ros2-source-benchmark
@@ -77,7 +91,7 @@ if [[ $action != build ]]; then
     [[ $profile != benchmark ]] || prepare_profile=auto
     docker run --name source-build-prepare "${common[@]}" "${settings[@]}" \
         -e SOURCE_BUILD_PHASE=prepare -e SOURCE_BUILD_CACHE="$prepare_cache" -e SOURCE_BUILD_PROFILE="$prepare_profile" \
-        "$os:$os_version" bash tests/source-build.sh "$installer"
+        "$base_image" bash tests/source-build.sh "$installer"
     docker commit source-build-prepare "$image" >/dev/null
     collect source-build-prepare
     printf 'prepare_seconds=%s\n' "$((SECONDS - prepare_started))" > _ci/source-build/source-build-prepare/phase-metrics.txt

@@ -40,6 +40,17 @@ status=0
 SOURCE_BUILD_OS=fedora SOURCE_BUILD_OS_VERSION=42 run || status=$?
 [[ $status == 2 && ! -s $GITHUB_OUTPUT ]]; pass 'unsupported Fedora release rejected'
 unset SOURCE_BUILD_OS SOURCE_BUILD_OS_VERSION
+SOURCE_BUILD_OS=opensuse SOURCE_BUILD_OS_VERSION=tumbleweed run
+opensuse_prefix=$(sed -n 's/^prefix=//p' "$GITHUB_OUTPUT")
+[[ $opensuse_prefix == "compiler-v1-opensuse-tumbleweed-amd64-$namespace-" ]]; pass 'openSUSE Tumbleweed scopes the compiler cache'
+[[ $opensuse_prefix != "$prefix" && $opensuse_prefix != "$debian_prefix" && $opensuse_prefix != "$fedora_prefix" ]]; pass 'openSUSE caches never share entries with other families'
+SOURCE_BUILD_OS=opensuse SOURCE_BUILD_OS_VERSION=16.1 run
+[[ $(sed -n 's/^prefix=//p' "$GITHUB_OUTPUT") != "$opensuse_prefix" ]]; pass 'openSUSE release isolation'
+[[ $(sed -n 's/^download_prefix=//p' "$GITHUB_OUTPUT") == "cargo-downloads-v1-opensuse-16.1-amd64-" ]]; pass 'openSUSE download cache is release-scoped'
+status=0
+SOURCE_BUILD_OS=opensuse SOURCE_BUILD_OS_VERSION=15.6 run || status=$?
+[[ $status == 2 && ! -s $GITHUB_OUTPUT ]]; pass 'unsupported openSUSE release rejected'
+unset SOURCE_BUILD_OS SOURCE_BUILD_OS_VERSION
 source_new=$(printf newsource | sha256sum); source_new=${source_new%% *}
 printf 'namespace=%s\nsource=%s\n' "$namespace" "$source_new" > "$sandbox/context"
 run; [[ $(sed -n 's/^prefix=//p' "$GITHUB_OUTPUT") == "$prefix" && $(sed -n 's/^key=//p' "$GITHUB_OUTPUT") != "$key" ]]; pass 'new sources permit compatible C++ restores'

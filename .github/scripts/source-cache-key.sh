@@ -3,13 +3,15 @@
 set -euo pipefail
 os=${SOURCE_BUILD_OS:-ubuntu}
 os_version=${SOURCE_BUILD_OS_VERSION:-${UBUNTU_VERSION:-}}
-case "$os" in ubuntu|debian|fedora) ;; *) exit 2 ;; esac
+case "$os" in ubuntu|debian|fedora|opensuse) ;; *) exit 2 ;; esac
 if [[ $os == ubuntu ]]; then
     case ${os_version:-} in 22.04|24.04|26.04) ;; *) exit 2 ;; esac
 elif [[ $os == debian ]]; then
     case ${os_version:-} in bookworm|trixie) ;; *) exit 2 ;; esac
-else
+elif [[ $os == fedora ]]; then
     case ${os_version:-} in 43|44) ;; *) exit 2 ;; esac
+else
+    case ${os_version:-} in tumbleweed|16.1) ;; *) exit 2 ;; esac
 fi
 case ${BUILD_ARCH:-} in amd64|arm64) ;; *) exit 2 ;; esac
 context=${1:?Usage: source-cache-key.sh CACHE_CONTEXT}
