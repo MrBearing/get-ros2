@@ -20,6 +20,8 @@ Visit [get-ros2.com](https://get-ros2.com/) for installation commands, supported
 | Debian 13 (trixie) | [![CI Debian 13](https://github.com/MrBearing/get-ros2/actions/workflows/ci-debian-trixie.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-debian-trixie.yml) | Source build only: see [source-build badges](#build-ros-2-from-source) |
 | Fedora 43 | [![CI Fedora 43](https://github.com/MrBearing/get-ros2/actions/workflows/ci-fedora-43.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-fedora-43.yml) | Source build only: see [source-build badges](#build-ros-2-from-source) |
 | Fedora 44 | [![CI Fedora 44](https://github.com/MrBearing/get-ros2/actions/workflows/ci-fedora-44.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-fedora-44.yml) | Source build only: see [source-build badges](#build-ros-2-from-source) |
+| openSUSE Tumbleweed (experimental) | [![CI openSUSE Tumbleweed](https://github.com/MrBearing/get-ros2/actions/workflows/ci-opensuse-tumbleweed.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-opensuse-tumbleweed.yml) | Source build only: see [source-build badges](#build-ros-2-from-source) |
+| openSUSE Leap 16.1 (experimental) | [![CI openSUSE Leap 16.1](https://github.com/MrBearing/get-ros2/actions/workflows/ci-opensuse-leap-16-1.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-opensuse-leap-16-1.yml) | Source build only: see [source-build badges](#build-ros-2-from-source) |
 
 ## Usage
 
@@ -113,11 +115,13 @@ These mappings follow the [official ROS installation guidance](https://www.ros.o
 
 On RHEL-family systems the installer enables EPEL and the CodeReady Builder repository, installs the official `ros2-release` repository package, and checks that every ROS 2 dependency is available before installing. CentOS Stream 9 and 10 are supported through the same RHEL repositories; CentOS 7 is not supported. The official ROS 2 RPM repository publishes Fedora packages for source builds only, and no binary metapackages, so `install.sh` refuses Fedora and [setup-source.sh](https://get-ros2.com/setup-source.sh) supports it instead. Debian is not supported for binary installation for the same reason, and is supported for [source builds](#build-ros-2-from-source) instead.
 
+openSUSE Tumbleweed and openSUSE Leap 16.1 are **experimental source-build targets**: the official ROS 2 repository publishes no openSUSE packages at all, so `install.sh` refuses openSUSE and every ROS 2 package is built from source. The setup script installs the openSUSE development tools with `zypper` and the ROS 2 developer tools with `pip`, because the distribution publishes none of them.
+
 On Windows, run the script inside a supported Ubuntu installation on WSL 2. The installer detects and stops on native Windows, macOS, unsupported Linux distributions, Ubuntu derivatives, and 32-bit environments, and points to supported environments or the [official installation instructions](https://docs.ros.org/en/rolling/Installation.html). It does not reuse Ubuntu repositories on unverified operating systems.
 
-Other distributions that `rosdep` knows about, such as openSUSE, Arch Linux, Gentoo, Slackware, Alpine, and NixOS, are not supported: the official ROS 2 package repository publishes no archives for them, and none of them is a ROS 2 release platform in [REP-2000](https://www.ros.org/reps/rep-2000.html). Build ROS 2 from source on those systems, and report the gaps to the [rosdistro](https://github.com/ros/rosdistro) maintainers.
+Other distributions that `rosdep` knows about, such as Arch Linux, Gentoo, Slackware, Alpine, and NixOS, are not supported: the official ROS 2 package repository publishes no archives for them, and none of them is a ROS 2 release platform in [REP-2000](https://www.ros.org/reps/rep-2000.html). Build ROS 2 from source on those systems, and report the gaps to the [rosdistro](https://github.com/ros/rosdistro) maintainers.
 
-Requirements: root or sudo privileges, an internet connection, and a supported environment with working APT or DNF configuration. For Ubuntu on Raspberry Pi or Jetson, make sure the userland is a supported Ubuntu release with the arm64 architecture. RHEL-family containers usually run as root, so `sudo` is not required there.
+Requirements: root or sudo privileges, an internet connection, and a supported environment with working APT, DNF, or Zypper configuration. For Ubuntu on Raspberry Pi or Jetson, make sure the userland is a supported Ubuntu release with the arm64 architecture. RHEL-family containers usually run as root, so `sudo` is not required there.
 
 ## Options
 
@@ -180,7 +184,7 @@ For bash, use `source /opt/ros/jazzy/setup.bash`. For zsh, use `source /opt/ros/
 
 Use [setup-source.sh](https://get-ros2.com/setup-source.sh) to prepare a source-build environment instead of installing binary ROS 2 packages. It installs development tools and prepares rosdep, then prints the remaining checkout, dependency-resolution, and build commands. It does not build ROS 2 automatically.
 
-The source setup script defaults to **Rolling on Ubuntu 26.04, Debian 13 (trixie), or Fedora 44**, on amd64/arm64 and x86_64/aarch64. Run it as your normal development user with a writable home directory and sudo access:
+The source setup script defaults to **Rolling on Ubuntu 26.04, Debian 13 (trixie), Fedora 44, or openSUSE Tumbleweed**, on amd64/arm64 and x86_64/aarch64. Run it as your normal development user with a writable home directory and sudo access:
 
 ```sh
 curl -fsSL https://get-ros2.com/setup-source.sh | sh
@@ -202,6 +206,9 @@ Stable distributions require an explicit `--distro` or `GET_ROS2_DISTRO` selecti
 | Fedora 44 | Rolling | Default, or `--distro rolling` |
 | Fedora 44 | Lyrical | `--distro lyrical` |
 | Fedora 43 | Lyrical | `--distro lyrical` |
+| openSUSE Tumbleweed (experimental) | Rolling | Default, or `--distro rolling` |
+| openSUSE Tumbleweed (experimental) | Lyrical | `--distro lyrical` |
+| openSUSE Leap 16.1 (experimental) | Lyrical | `--distro lyrical` |
 
 For example, on Ubuntu 24.04:
 
@@ -212,9 +219,9 @@ curl -fsSL https://get-ros2.com/setup-source.sh | sh -s -- --distro jazzy
 curl -fsSL https://get-ros2.com/setup-source.sh | GET_ROS2_DISTRO=jazzy sh
 ```
 
-Without an explicit selection, Ubuntu 22.04, Ubuntu 24.04, Debian 12, and Fedora 43 stop before making changes and show the required option. Rolling follows ongoing development, so its target platforms and dependencies may change. This project initially supports Rolling only on Ubuntu 26.04, Debian 13, and Fedora 44. Existing `ROS_DISTRO` environment values do not select the source distribution. Binary installation through `install.sh` continues to select the matching stable LTS distribution automatically.
+Without an explicit selection, Ubuntu 22.04, Ubuntu 24.04, Debian 12, Fedora 43, and openSUSE Leap 16.1 stop before making changes and show the required option. Rolling follows ongoing development, so its target platforms and dependencies may change. This project initially supports Rolling only on Ubuntu 26.04, Debian 13, Fedora 44, and openSUSE Tumbleweed. Existing `ROS_DISTRO` environment values do not select the source distribution. Binary installation through `install.sh` continues to select the matching stable LTS distribution automatically.
 
-Setup installs development tools through APT (or DNF on Fedora), configures the ROS repository, ensures a UTF-8 locale, and initializes/updates rosdep. Source checkout, workspace dependencies, and compilation remain separate steps. Debian and Fedora are source-only targets: the official ROS 2 repository packages publish development tools for their supported releases, and no `ros-<distro>-*` binary packages, so `install.sh` refuses them. `install.sh --with-dev-tools` installs binary ROS 2 with development tools on Ubuntu; use `setup-source.sh` when building ROS 2 itself.
+Setup installs development tools through APT (DNF on Fedora, Zypper plus `pip` on openSUSE), configures the ROS repository, ensures a UTF-8 locale, and initializes/updates rosdep. Source checkout, workspace dependencies, and compilation remain separate steps. Debian and Fedora are source-only targets: the official ROS 2 repository packages publish development tools for their supported releases, and no `ros-<distro>-*` binary packages, so `install.sh` refuses them. openSUSE is an experimental source-only target with no openSUSE packages in the official ROS 2 repository at all, so setup installs the ROS 2 developer tools from PyPI and adds no ROS repository. `install.sh --with-dev-tools` installs binary ROS 2 with development tools on Ubuntu; use `setup-source.sh` when building ROS 2 itself.
 
 The workflows below build the C++ and Python demos and their required dependencies from source on amd64/arm64 and x86_64/aarch64, then verify talker/listener communication. Repository CI badges show the overall OS workflow result, including source builds and installer checks. Published source-build badges show results for the script downloaded from get-ros2.com. Click a badge to view runs and build logs.
 
@@ -231,6 +238,9 @@ See [source-build CI controls and measurements](.github/SOURCE_BUILD_CI.md) for 
 | Debian 13 / Rolling | [![Repository CI including Rolling source builds on Debian 13](https://github.com/MrBearing/get-ros2/actions/workflows/ci-debian-trixie.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-debian-trixie.yml?query=branch%3Amain) | [![Published Rolling source builds on Debian 13](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-debian-rolling.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-debian-rolling.yml?query=branch%3Amain) |
 | Fedora 44 / Rolling | [![Repository CI including Rolling source builds on Fedora 44](https://github.com/MrBearing/get-ros2/actions/workflows/ci-fedora-44.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-fedora-44.yml?query=branch%3Amain) | [![Published Rolling source builds on Fedora 44](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-fedora-44.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-fedora-44.yml?query=branch%3Amain) |
 | Fedora 43 / Lyrical | [![Repository CI including source builds on Fedora 43](https://github.com/MrBearing/get-ros2/actions/workflows/ci-fedora-43.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-fedora-43.yml?query=branch%3Amain) | [![Published source builds on Fedora 43](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-fedora-43.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-fedora-43.yml?query=branch%3Amain) |
+| openSUSE Tumbleweed (experimental) / Lyrical | [![Repository CI including source builds on openSUSE Tumbleweed](https://github.com/MrBearing/get-ros2/actions/workflows/ci-opensuse-tumbleweed.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-opensuse-tumbleweed.yml?query=branch%3Amain) | [![Published source builds on openSUSE Tumbleweed](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-opensuse-tumbleweed.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-opensuse-tumbleweed.yml?query=branch%3Amain) |
+| openSUSE Tumbleweed (experimental) / Rolling | [![Repository CI including Rolling source builds on openSUSE Tumbleweed](https://github.com/MrBearing/get-ros2/actions/workflows/ci-opensuse-tumbleweed.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-opensuse-tumbleweed.yml?query=branch%3Amain) | [![Published Rolling source builds on openSUSE Tumbleweed](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-opensuse-rolling.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-opensuse-rolling.yml?query=branch%3Amain) |
+| openSUSE Leap 16.1 (experimental) / Lyrical | [![Repository CI including source builds on openSUSE Leap 16.1](https://github.com/MrBearing/get-ros2/actions/workflows/ci-opensuse-leap-16-1.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-opensuse-leap-16-1.yml?query=branch%3Amain) | [![Published source builds on openSUSE Leap 16.1](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-opensuse-leap-16-1.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-opensuse-leap-16-1.yml?query=branch%3Amain) |
 
 ### Verify the source setup script
 

@@ -1,10 +1,10 @@
 # Source-build CI controls
 
-The source-build checks compile the C++/Python demos, CLI, and their dependency closure on Ubuntu 22.04, 24.04, and 26.04, on Debian 12 (bookworm) and 13 (trixie), and on Fedora 43 and 44, using native amd64/arm64 and x86_64/aarch64 runners. Every normal run starts with a clean `ubuntu:`, `debian:`, or `fedora:` container and runs source environment setup. These controls configure the CI build, not `setup-source.sh` itself.
+The source-build checks compile the C++/Python demos, CLI, and their dependency closure on Ubuntu 22.04, 24.04, and 26.04, on Debian 12 (bookworm) and 13 (trixie), on Fedora 43 and 44, and on the experimental openSUSE Tumbleweed and openSUSE Leap 16.1 targets, using native amd64/arm64 and x86_64/aarch64 runners. Every normal run starts with a clean `ubuntu:`, `debian:`, `fedora:`, `opensuse/tumbleweed:`, or `opensuse/leap:` container and runs source environment setup. These controls configure the CI build, not `setup-source.sh` itself.
 
-CI explicitly selects Humble on 22.04, Jazzy on 24.04, and Lyrical on 26.04. Ubuntu 26.04 repository CI also builds Rolling on both architectures. Debian and Fedora are source-only targets: the official ROS 2 repository packages publish development tools for their supported releases and no `ros-<distro>-*` binary packages, so they have no published-installer checks and appear only in source-build workflows. Debian CI selects Jazzy on bookworm and Rolling on trixie, and `published-source-debian-trixie.yml` checks Lyrical on the published script. Fedora CI selects Lyrical on 43 and Rolling on 44, and `published-source-fedora-44.yml` and `published-source-fedora-43.yml` check Rolling and Lyrical on the published script. `published-source-rolling.yml` and `published-source-debian-rolling.yml` check the verified published script separately, with cache-free scheduled builds. They can fail until a release with Rolling support is deployed. The reusable `check-source.yml` accepts a `distro` input; empty keeps the OS-matching stable CI selection. Source-build artifacts include the selected distribution in their names to separate stable and Rolling results.
+CI explicitly selects Humble on 22.04, Jazzy on 24.04, and Lyrical on 26.04. Ubuntu 26.04 repository CI also builds Rolling on both architectures. Debian and Fedora are source-only targets: the official ROS 2 repository packages publish development tools for their supported releases and no `ros-<distro>-*` binary packages, so they have no published-installer checks and appear only in source-build workflows. Debian CI selects Jazzy on bookworm and Rolling on trixie, and `published-source-debian-trixie.yml` checks Lyrical on the published script. Fedora CI selects Lyrical on 43 and Rolling on 44, and `published-source-fedora-44.yml` and `published-source-fedora-43.yml` check Rolling and Lyrical on the published script. openSUSE is an experimental source-only target with no published openSUSE packages at all, so it has no published-installer checks either; openSUSE CI selects Rolling on Tumbleweed and Lyrical on Leap 16.1, and `published-source-opensuse-tumbleweed.yml`, `published-source-opensuse-rolling.yml`, and `published-source-opensuse-leap-16-1.yml` check Lyrical, Rolling, and Leap Lyrical on the published script. `published-source-rolling.yml` and `published-source-debian-rolling.yml` check the verified published script separately, with cache-free scheduled builds. They can fail until a release with Rolling support is deployed. The reusable `check-source.yml` accepts a `distro` input; empty keeps the OS-matching stable CI selection. Source-build artifacts include the selected distribution in their names to separate stable and Rolling results.
 
-Debian checks run through the reusable `check-debian.yml`, and Fedora checks through the reusable `check-fedora.yml`, which mirror `check-ubuntu.yml` for shell and script tests and then call `check-source.yml`. `tests/errors.sh` and `tests/run.sh` are excluded on Debian and Fedora: they exercise `install.sh` against the host OS, which Debian and Fedora reject before any package-manager step.
+Debian checks run through the reusable `check-debian.yml`, Fedora checks through the reusable `check-fedora.yml`, and openSUSE checks through the reusable `check-opensuse.yml`, which mirror `check-ubuntu.yml` for shell and script tests and then call `check-source.yml`. `check-opensuse.yml` maps `tumbleweed` to `opensuse/tumbleweed:latest` and `16.1` to `opensuse/leap:16.1`, because openSUSE publishes no `ros-<distro>-*` repository package and its images are not named after the `data/platforms.toml` id. `tests/errors.sh` and `tests/run.sh` are excluded on Debian, Fedora, and openSUSE: they exercise `install.sh` against the host OS, which those systems reject before any package-manager step.
 
 Dependency resolution uses the same recursive package selection as the build (`demo_nodes_cpp`, `demo_nodes_py`, and `ros2run`), rather than every package in the source manifest. This avoids requiring binary dependencies of unrelated GUI packages/examples and still fails on unresolved dependencies in the tested closure. Artifacts record the selected paths in `build-package-paths.txt`. These checks do not validate a complete workspace build; the user's printed full-workspace build commands may require additional dependencies.
 
@@ -55,6 +55,22 @@ docker run --rm --init --cpus=4 --memory=16g \
   -e SOURCE_BUILD_DISTRO=rolling -e SOURCE_BUILD_PROFILE=auto \
   -v "$PWD:/workspace:ro" -w /workspace \
   fedora:44 bash tests/source-build.sh
+
+# openSUSE Tumbleweed / Rolling
+docker run --rm --init --cpus=4 --memory=16g \
+  -e SOURCE_BUILD_TEST_CONTAINER=1 \
+  -e SOURCE_BUILD_OS=opensuse -e SOURCE_BUILD_OS_VERSION=tumbleweed \
+  -e SOURCE_BUILD_DISTRO=rolling -e SOURCE_BUILD_PROFILE=auto \
+  -v "$PWD:/workspace:ro" -w /workspace \
+  opensuse/tumbleweed:latest bash tests/source-build.sh
+
+# openSUSE Leap 16.1 / Lyrical
+docker run --rm --init --cpus=4 --memory=16g \
+  -e SOURCE_BUILD_TEST_CONTAINER=1 \
+  -e SOURCE_BUILD_OS=opensuse -e SOURCE_BUILD_OS_VERSION=16.1 \
+  -e SOURCE_BUILD_DISTRO=lyrical -e SOURCE_BUILD_PROFILE=auto \
+  -v "$PWD:/workspace:ro" -w /workspace \
+  opensuse/leap:16.1 bash tests/source-build.sh
 ```
 
 ## Measurements and comparison
@@ -101,14 +117,14 @@ Evidence: [Ubuntu 22.04](https://github.com/MrBearing/get-ros2/actions/runs/3742
 
 Normal source CI uses `source_cache=on`; select `off` in Run workflow to bypass restoration, storage, and compiler wrappers. `source_cache=benchmark` compares no-cache, cold cache, and warm cache builds from independent copies of one prepared environment, with the same ROS revisions and APT packages. This is separate from the concurrency benchmark, which always remains cache-free. The reusable workflow takes the option as `cache_mode`.
 
-Every run still executes setup, rosdep, and a source checkout in a new Ubuntu, Debian, or Fedora container. Compiler caches are mounted only for compilation. Build/install directories and entire installed environments are never restored. Links are executed again, and the source-built C++/Python communication check runs for every profile.
+Every run still executes setup, rosdep, and a source checkout in a new Ubuntu, Debian, Fedora, or openSUSE container. Compiler caches are mounted only for compilation. Build/install directories and entire installed environments are never restored. Links are executed again, and the source-built C++/Python communication check runs for every profile.
 
 - C/C++: the distribution's ccache with compiler-content checks and no relaxed input checks; storage is limited to 512 MiB. PATH wrappers cover nested builds that use the detected compiler or search PATH. Hard-coded compiler paths can bypass caching.
 - Rust: verified sccache 0.18.0 binaries from its official release, `RUSTC_WRAPPER`, and incremental compilation disabled; storage is limited to 768 MiB. Rust caches use a source-manifest namespace in addition to toolchain isolation, so changed source revisions cannot restore old Rust results. Obsolete Rust namespaces are discarded.
 - Cargo downloads: compressed registry archives and Git databases are reused; each download category is pruned to 256 MiB after compilation. Cargo configuration, credentials, executable tools, extracted registry source trees, and target directories are not uploaded.
-- Package downloads (APT, or DNF on Fedora) are not cached in this implementation. Index refresh, signed package resolution, and installation continue on every run. This avoids introducing root-owned package-cache mounts into the setup test; download caching can be revisited if measurements show it dominates remaining time.
+- Package downloads (APT, DNF on Fedora, or Zypper on openSUSE) are not cached in this implementation. Index refresh, signed package resolution, and installation continue on every run. This avoids introducing root-owned package-cache mounts into the setup test; download caching can be revisited if measurements show it dominates remaining time.
 
-Compiler restore prefixes separate the OS family and release (`ubuntu-24.04`, `debian-bookworm`, `fedora-44`, …), native CPU architecture, compiler/tool binary contents, all installed APT/DNF package versions, and the release build configuration. A source revision changes the save key while allowing compatible C++ objects to be restored and revalidated by ccache. Source/header/compiler-option changes are checked by the compiler cache, and system/toolchain package changes select a new prefix. Rust does not use the C++ cross-revision fallback. New run/attempt keys permit cache updates despite GitHub's immutable cache entries.
+Compiler restore prefixes separate the OS family and release (`ubuntu-24.04`, `debian-bookworm`, `fedora-44`, `opensuse-tumbleweed`, …), native CPU architecture, compiler/tool binary contents, all installed APT/DNF/Zypper package versions, and the release build configuration. A source revision changes the save key while allowing compatible C++ objects to be restored and revalidated by ccache. Source/header/compiler-option changes are checked by the compiler cache, and system/toolchain package changes select a new prefix. Rust does not use the C++ cross-revision fallback. New run/attempt keys permit cache updates despite GitHub's immutable cache entries.
 
 The prepared container writes `cache-context.txt` (toolchain namespace plus source-manifest digest) only when the prepare phase runs with caching enabled, so `cache_mode=off` runs have no context file and skip the cache-key step entirely.
 
@@ -164,7 +180,7 @@ alone therefore did not fix the failure.
 
 The override is scoped to CI containers; local source builds retain their normal
 Docker DNS configuration. Ubuntu images, APT signature checks, and HTTPS certificate
-verification are unchanged, and Debian and Fedora containers use the same override
+verification are unchanged, and Debian, Fedora, and openSUSE containers use the same override
 with their package-manager checks intact. These jobs download public dependencies and
 do not need Azure private DNS names.
 
