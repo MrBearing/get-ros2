@@ -23,6 +23,7 @@ Visit [get-ros2.com](https://get-ros2.com/) for installation commands, supported
 | openSUSE Tumbleweed (experimental) | [![CI openSUSE Tumbleweed](https://github.com/MrBearing/get-ros2/actions/workflows/ci-opensuse-tumbleweed.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-opensuse-tumbleweed.yml) | Source build only: see [source-build badges](#build-ros-2-from-source) |
 | openSUSE Leap 16.1 (experimental) | [![CI openSUSE Leap 16.1](https://github.com/MrBearing/get-ros2/actions/workflows/ci-opensuse-leap-16-1.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-opensuse-leap-16-1.yml) | Source build only: see [source-build badges](#build-ros-2-from-source) |
 | Arch Linux (experimental) | [![CI Arch Linux](https://github.com/MrBearing/get-ros2/actions/workflows/ci-arch.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-arch.yml) | Source build only: see [source-build badges](#build-ros-2-from-source) |
+| Alpine Linux 3.24 (experimental) | [![CI Alpine Linux](https://github.com/MrBearing/get-ros2/actions/workflows/ci-alpine.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-alpine.yml) | Source build only: see [source-build badges](#build-ros-2-from-source) |
 
 ## Usage
 
@@ -120,11 +121,13 @@ openSUSE Tumbleweed and openSUSE Leap 16.1 are **experimental source-build targe
 
 Arch Linux is an **experimental source-build target** for the same reason: the official ROS 2 repository publishes no Arch Linux packages, so `install.sh` refuses Arch Linux and every ROS 2 package is built from source. The setup script installs the Arch Linux development tools with `pacman` and the ROS 2 developer tools with `pip`, because the distribution publishes none of them.
 
+Alpine Linux 3.24 is an **experimental source-build target** for the same reason: the official ROS 2 repository publishes no Alpine Linux packages, so `install.sh` refuses Alpine Linux and every ROS 2 package is built from source. The setup script installs the Alpine Linux development tools with `apk` and the ROS 2 developer tools with `pip`, because the distribution publishes none of them. Alpine Linux ships musl instead of glibc; the source-build CI builds the demo dependency closure on musl to keep that verified.
+
 On Windows, run the script inside a supported Ubuntu installation on WSL 2. The installer detects and stops on native Windows, macOS, unsupported Linux distributions, Ubuntu derivatives, and 32-bit environments, and points to supported environments or the [official installation instructions](https://docs.ros.org/en/rolling/Installation.html). It does not reuse Ubuntu repositories on unverified operating systems.
 
-Other distributions that `rosdep` knows about, such as Gentoo, Slackware, Alpine, and NixOS, are not supported: the official ROS 2 package repository publishes no archives for them, and none of them is a ROS 2 release platform in [REP-2000](https://www.ros.org/reps/rep-2000.html). Build ROS 2 from source on those systems, and report the gaps to the [rosdistro](https://github.com/ros/rosdistro) maintainers.
+Other distributions that `rosdep` knows about, such as Gentoo, Slackware, and NixOS, are not supported: the official ROS 2 package repository publishes no archives for them, and none of them is a ROS 2 release platform in [REP-2000](https://www.ros.org/reps/rep-2000.html). Build ROS 2 from source on those systems, and report the gaps to the [rosdistro](https://github.com/ros/rosdistro) maintainers.
 
-Requirements: root or sudo privileges, an internet connection, and a supported environment with working APT, DNF, Zypper, or Pacman configuration. For Ubuntu on Raspberry Pi or Jetson, make sure the userland is a supported Ubuntu release with the arm64 architecture. RHEL-family containers usually run as root, so `sudo` is not required there.
+Requirements: root or sudo privileges, an internet connection, and a supported environment with working APT, DNF, Zypper, Pacman, or apk configuration. For Ubuntu on Raspberry Pi or Jetson, make sure the userland is a supported Ubuntu release with the arm64 architecture. RHEL-family containers usually run as root, so `sudo` is not required there.
 
 ## Options
 
@@ -187,7 +190,7 @@ For bash, use `source /opt/ros/jazzy/setup.bash`. For zsh, use `source /opt/ros/
 
 Use [setup-source.sh](https://get-ros2.com/setup-source.sh) to prepare a source-build environment instead of installing binary ROS 2 packages. It installs development tools and prepares rosdep, then prints the remaining checkout, dependency-resolution, and build commands. It does not build ROS 2 automatically.
 
-The source setup script defaults to **Rolling on Ubuntu 26.04, Debian 13 (trixie), Fedora 44, openSUSE Tumbleweed, or Arch Linux**, on amd64/arm64 and x86_64/aarch64. Run it as your normal development user with a writable home directory and sudo access:
+The source setup script defaults to **Rolling on Ubuntu 26.04, Debian 13 (trixie), Fedora 44, openSUSE Tumbleweed, Arch Linux, or Alpine Linux 3.24**, on amd64/arm64 and x86_64/aarch64. Run it as your normal development user with a writable home directory and sudo access:
 
 ```sh
 curl -fsSL https://get-ros2.com/setup-source.sh | sh
@@ -214,6 +217,8 @@ Stable distributions require an explicit `--distro` or `GET_ROS2_DISTRO` selecti
 | openSUSE Leap 16.1 (experimental) | Lyrical | `--distro lyrical` |
 | Arch Linux (experimental) | Rolling | Default, or `--distro rolling` |
 | Arch Linux (experimental) | Lyrical | `--distro lyrical` |
+| Alpine Linux 3.24 (experimental) | Rolling | Default, or `--distro rolling` |
+| Alpine Linux 3.24 (experimental) | Lyrical | `--distro lyrical` |
 
 For example, on Ubuntu 24.04:
 
@@ -224,9 +229,9 @@ curl -fsSL https://get-ros2.com/setup-source.sh | sh -s -- --distro jazzy
 curl -fsSL https://get-ros2.com/setup-source.sh | GET_ROS2_DISTRO=jazzy sh
 ```
 
-Without an explicit selection, Ubuntu 22.04, Ubuntu 24.04, Debian 12, Fedora 43, and openSUSE Leap 16.1 stop before making changes and show the required option. Rolling follows ongoing development, so its target platforms and dependencies may change. This project initially supports Rolling only on Ubuntu 26.04, Debian 13, Fedora 44, openSUSE Tumbleweed, and Arch Linux. Existing `ROS_DISTRO` environment values do not select the source distribution. Binary installation through `install.sh` continues to select the matching stable LTS distribution automatically.
+Without an explicit selection, Ubuntu 22.04, Ubuntu 24.04, Debian 12, Fedora 43, and openSUSE Leap 16.1 stop before making changes and show the required option. Rolling follows ongoing development, so its target platforms and dependencies may change. This project initially supports Rolling only on Ubuntu 26.04, Debian 13, Fedora 44, openSUSE Tumbleweed, Arch Linux, and Alpine Linux 3.24. Existing `ROS_DISTRO` environment values do not select the source distribution. Binary installation through `install.sh` continues to select the matching stable LTS distribution automatically.
 
-Setup installs development tools through APT (DNF on Fedora, Zypper plus `pip` on openSUSE, Pacman plus `pip` on Arch Linux), configures the ROS repository, ensures a UTF-8 locale, and initializes/updates rosdep. Source checkout, workspace dependencies, and compilation remain separate steps. Debian and Fedora are source-only targets: the official ROS 2 repository packages publish development tools for their supported releases, and no `ros-<distro>-*` binary packages, so `install.sh` refuses them. openSUSE and Arch Linux are experimental source-only targets with no packages in the official ROS 2 repository at all, so setup installs the ROS 2 developer tools from PyPI and adds no ROS repository. `install.sh --with-dev-tools` installs binary ROS 2 with development tools on Ubuntu; use `setup-source.sh` when building ROS 2 itself.
+Setup installs development tools through APT (DNF on Fedora, Zypper plus `pip` on openSUSE, Pacman plus `pip` on Arch Linux, apk plus `pip` on Alpine Linux), configures the ROS repository, ensures a UTF-8 locale, and initializes/updates rosdep. Alpine Linux needs no locale generation, because musl treats every locale as UTF-8 and ships no locale generator. Source checkout, workspace dependencies, and compilation remain separate steps. Debian and Fedora are source-only targets: the official ROS 2 repository packages publish development tools for their supported releases, and no `ros-<distro>-*` binary packages, so `install.sh` refuses them. openSUSE, Arch Linux, and Alpine Linux are experimental source-only targets with no packages in the official ROS 2 repository at all, so setup installs the ROS 2 developer tools from PyPI and adds no ROS repository. `install.sh --with-dev-tools` installs binary ROS 2 with development tools on Ubuntu; use `setup-source.sh` when building ROS 2 itself.
 
 The workflows below build the C++ and Python demos and their required dependencies from source on amd64/arm64 and x86_64/aarch64, then verify talker/listener communication. Repository CI badges show the overall OS workflow result, including source builds and installer checks. Published source-build badges show results for the script downloaded from get-ros2.com. Click a badge to view runs and build logs.
 
@@ -248,6 +253,8 @@ See [source-build CI controls and measurements](.github/SOURCE_BUILD_CI.md) for 
 | openSUSE Leap 16.1 (experimental) / Lyrical | [![Repository CI including source builds on openSUSE Leap 16.1](https://github.com/MrBearing/get-ros2/actions/workflows/ci-opensuse-leap-16-1.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-opensuse-leap-16-1.yml?query=branch%3Amain) | [![Published source builds on openSUSE Leap 16.1](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-opensuse-leap-16-1.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-opensuse-leap-16-1.yml?query=branch%3Amain) |
 | Arch Linux (experimental) / Lyrical | [![Repository CI including source builds on Arch Linux](https://github.com/MrBearing/get-ros2/actions/workflows/ci-arch.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-arch.yml?query=branch%3Amain) | [![Published source builds on Arch Linux](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-arch.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-arch.yml?query=branch%3Amain) |
 | Arch Linux (experimental) / Rolling | [![Repository CI including Rolling source builds on Arch Linux](https://github.com/MrBearing/get-ros2/actions/workflows/ci-arch.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-arch.yml?query=branch%3Amain) | [![Published Rolling source builds on Arch Linux](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-arch-rolling.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-arch-rolling.yml?query=branch%3Amain) |
+| Alpine Linux 3.24 (experimental) / Lyrical | [![Repository CI including source builds on Alpine Linux](https://github.com/MrBearing/get-ros2/actions/workflows/ci-alpine.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-alpine.yml?query=branch%3Amain) | [![Published source builds on Alpine Linux](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-alpine.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-alpine.yml?query=branch%3Amain) |
+| Alpine Linux 3.24 (experimental) / Rolling | [![Repository CI including Rolling source builds on Alpine Linux](https://github.com/MrBearing/get-ros2/actions/workflows/ci-alpine.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-alpine.yml?query=branch%3Amain) | [![Published Rolling source builds on Alpine Linux](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-alpine-rolling.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-source-alpine-rolling.yml?query=branch%3Amain) |
 
 ### Verify the source setup script
 
