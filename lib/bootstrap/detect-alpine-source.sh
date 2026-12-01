@@ -34,4 +34,6 @@ detect_alpine_source() {
     # No bootstrap_key: Alpine Linux has no official ROS 2 repository package to verify.
     OS_IS_ALPINE=1
     OS_LABEL="$(platform_field "$ROW" 11)"
+    # rosdep keys Alpine by the two-component version, the same prefix this script matched.
+    ROSDEP_OS_KEY="alpine:$RELEASE"
 }

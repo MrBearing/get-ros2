@@ -25,7 +25,12 @@ run() {
     case "$STEP_STATUS" in
         ''|*[!0-9]*) die E_LOG 'Unable to retrieve the command exit status.' ;;
         0) return 0 ;;
-        *) diagnose_failure ;;
+        *)
+            # A report step needs the command's status instead of a diagnosis, because
+            # its result never changes what setup installs. TOLERATE_FAILURE is the
+            # caller's explicit declaration that the status is its own to handle.
+            [ "${TOLERATE_FAILURE:-0}" = 1 ] && return "$STEP_STATUS"
+            diagnose_failure ;;
     esac
 }
 

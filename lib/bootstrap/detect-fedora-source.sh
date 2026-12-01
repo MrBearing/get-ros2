@@ -20,4 +20,6 @@ detect_fedora_source() {
     BOOTSTRAP_SHA256=$(bootstrap_sha "$(platform_field "$ROW" 10)")
     OS_IS_FEDORA=1
     OS_LABEL="$(platform_field "$ROW" 11)"
+    # rosdep keys Fedora by release number, which is the target this script matches on.
+    ROSDEP_OS_KEY="fedora:$VERSION_ID"
 }

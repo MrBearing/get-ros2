@@ -29,4 +29,7 @@ detect_opensuse_source() {
     # No bootstrap_key: openSUSE has no official ROS 2 repository package to verify.
     OS_IS_OPENSUSE=1
     OS_LABEL="$(platform_field "$ROW" 11)"
+    # rosdep has no version key for openSUSE, so the report passes the release this
+    # script matched: tumbleweed for Tumbleweed, the openSUSE version for Leap.
+    ROSDEP_OS_KEY="opensuse:$RELEASE"
 }

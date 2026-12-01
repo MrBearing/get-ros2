@@ -113,7 +113,8 @@ prepare_source_environment() {
     if [ "$OS_IS_OPENSUSE" = 1 ] || [ "$OS_IS_ARCH" = 1 ] || [ "$OS_IS_ALPINE" = 1 ]; then
         # None of these distributions publishes the python3-* development packages, so pip
         # supplies the same tools under their PyPI names: python3-pytest-mock is
-        # pytest-mock.
+        # pytest-mock. Keep the rosdep key form for the coverage report first.
+        collect_dev_tool_keys "$@"
         PY_TOOLS=''
         for PY_NAME in "$@"; do
             PY_TOOLS="$PY_TOOLS${PY_TOOLS:+ }${PY_NAME#python3-}"
@@ -126,8 +127,10 @@ prepare_source_environment() {
             python3 -m pip install --quiet --no-input --break-system-packages \
             --root-user-action=ignore "$@"
     elif [ "$OS_IS_FEDORA" = 1 ]; then
+        collect_dev_tool_keys "$@"
         dnf_install "Install development tools for ROS 2 $DISTRO source builds" "$@"
     else
+        collect_dev_tool_keys "$@"
         apt_install "Install development tools for ROS 2 $DISTRO source builds" "$@"
     fi
     # shellcheck disable=SC2016
@@ -139,5 +142,6 @@ prepare_source_environment() {
         say 'Using the existing rosdep sources. Existing configuration will not be overwritten.'
     fi
     run_user 'Update the developer rosdep cache' rosdep update --rosdistro "$DISTRO"
+    report_rosdep_coverage
 }
 

@@ -111,6 +111,7 @@ bootstrap/setup-repository-source.sh
 bootstrap/setup-repository-fedora.sh
 bootstrap/select-user.sh
 bootstrap/run-user.sh
+bootstrap/report-rosdep-coverage-source.sh
 bootstrap/prepare-source-environment.sh
 features/next-steps.sh
 features/main-source.sh'

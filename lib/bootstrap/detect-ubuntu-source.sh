@@ -19,4 +19,6 @@ detect_ubuntu_source() {
     fi
     OS_IS_UBUNTU=1
     OS_LABEL="$(platform_field "$ROW" 11)"
+    # rosdep keys Ubuntu by codename, so the coverage report uses the same key.
+    ROSDEP_OS_KEY="ubuntu:$RELEASE_CODENAME"
 }

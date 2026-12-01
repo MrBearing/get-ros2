@@ -25,4 +25,7 @@ detect_arch_source() {
     # No bootstrap_key: Arch Linux has no official ROS 2 repository package to verify.
     OS_IS_ARCH=1
     OS_LABEL="$(platform_field "$ROW" 11)"
+    # rosdep has no version key for Arch Linux, and its image reports a build date, so
+    # the report uses the release this script matched.
+    ROSDEP_OS_KEY="arch:$RELEASE"
 }
