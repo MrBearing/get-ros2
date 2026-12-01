@@ -39,6 +39,9 @@ case "$name" in
     zypper)
         [[ $LC_ALL == C && $DEBIAN_FRONTEND == noninteractive ]]
         [[ -z $(cat) ]] ;;
+    pacman)
+        [[ $LC_ALL == C && $DEBIAN_FRONTEND == noninteractive ]]
+        [[ -z $(cat) ]] ;;
     id)
         if [[ $1 == -un ]]; then echo developer
         elif [[ $# == 2 ]]; then echo 1000
@@ -65,7 +68,7 @@ case "$name" in
 esac
 MOCK
 chmod +x "$root/bin/mock"
-for tool in uname dpkg dpkg-query rpm dnf zypper id getent runuser sudo curl apt-get rosdep cc c++ cmake git vcs colcon locale-gen add-apt-repository python3; do ln -s mock "$root/bin/$tool"; done
+for tool in uname dpkg dpkg-query rpm dnf zypper pacman id getent runuser sudo curl apt-get rosdep cc c++ cmake git vcs colcon locale-gen add-apt-repository python3; do ln -s mock "$root/bin/$tool"; done
 export PATH="$root/bin:$PATH"
 sha=$(printf 'test repository package\n' | sha256sum); sha=${sha%% *}
 sed -E -e "s|/etc/os-release|$root/os-release|g" \
@@ -364,6 +367,56 @@ for shell in "${shells[@]}"; do
         absent calls zypper
         pass "openSUSE rejects an unsupported release: $shell / $version"
     done
+    # Arch Linux has no official ROS 2 repository at all and publishes none of the
+    # python3-* development packages, so pip supplies the developer tools.
+    for distro in rolling lyrical; do
+        for arch in x86_64 aarch64; do
+            reset "ARCH=$arch"
+            printf 'ID=arch\nVERSION_ID=20261130.0.633059\n' > "$root/os-release"
+            run 0 "$shell" "$root/setup.sh" --yes --distro "$distro"
+            contains stdout "Detected: Arch Linux (experimental) / $arch"
+            contains calls 'pacman -Sy --noconfirm'
+            contains calls 'pacman -S --needed --noconfirm ca-certificates curl cmake git make patch wget gcc python python-pip glibc-locales'
+            contains calls 'python3 -m pip install --quiet --no-input --break-system-packages'
+            contains calls 'pip install --quiet --no-input --break-system-packages --root-user-action=ignore rosdep vcstool colcon-core colcon-common-extensions colcon-ros'
+            contains calls "rosdep update --rosdistro $distro"
+            contains stdout 'Arch Linux is an experimental source-only target'
+            contains stdout "ROS 2 $distro source-build environment setup completed."
+            contains stdout "https://raw.githubusercontent.com/ros2/ros2/$distro/ros2.repos"
+            # Arch's locale-gen reads /etc/locale.gen only, like Debian's.
+            contains stdout 'Enable the UTF-8 locale in the locale list'
+            contains calls 'locale-gen'
+            absent calls 'locale-gen en_US.UTF-8'
+            grep -q '^en_US.UTF-8 UTF-8$' "$root/locale.gen" || { cat "$root/locale.gen"; echo 'Missing en_US.UTF-8 locale entry' >&2; exit 1; }
+            # PyPI names replace the distribution packages Arch does not publish.
+            contains calls 'mypy pytest pytest-mock pytest-repeat pytest-rerunfailures pytest-timeout pytest-runner'
+            absent calls python3-mypy
+            absent calls python3-pytest
+            absent calls 'apt-get'
+            absent calls 'dpkg'
+            absent calls dnf
+            absent calls zypper
+            absent calls rpm
+            absent calls 'add-apt-repository'
+            absent calls 'ros2-apt-source'
+            absent calls 'ros2-release'
+            absent calls 'ros-dev-tools'
+            absent calls 'build-essential'
+            absent calls "ros-$distro-desktop"
+            absent calls 'vcs import'
+            absent calls 'colcon build'
+            [[ -f $HOME/cache-updated ]]
+            pass "Arch Linux source setup: $shell / $arch / $distro"
+        done
+    done
+    for distro in humble jazzy; do
+        reset
+        printf 'ID=arch\nVERSION_ID=20261130.0.633059\n' > "$root/os-release"
+        run 3 "$shell" "$root/setup.sh" --yes --distro "$distro"
+        contains stderr 'ERROR E_DISTRO:'
+        absent calls pacman
+        pass "Arch Linux rejects an unsupported distribution: $shell / $distro"
+    done
     for answer in y yes no empty invalid eof; do
         reset
         # Reuse the terminal driver with this script's completion message.
@@ -507,12 +560,12 @@ for os_id in centos rocky almalinux; do
     absent calls apt-get
     pass "RHEL-family source build rejected: $os_id"
 done
-for os_id in arch gentoo nixos slackware alpine; do
+for os_id in gentoo nixos slackware alpine; do
     reset
     printf 'ID=%s\nVERSION_ID=1\nVERSION_CODENAME=release\n' "$os_id" > "$root/os-release"
     run 3 sh "$root/setup.sh" --yes
     contains stderr 'ERROR E_OS:'
-    contains stderr 'supports Ubuntu LTS, Debian, Fedora, and openSUSE for source builds'
+    contains stderr 'supports Ubuntu LTS, Debian, Fedora, openSUSE, and Arch Linux for source builds'
     absent calls dnf
     absent calls apt-get
     pass "rosdep-known distribution rejected for source builds: $os_id"

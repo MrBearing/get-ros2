@@ -24,7 +24,7 @@ case "$name:$*" in
 esac
 MOCK
 chmod +x "$root/bin/mock"
-for tool in uname dpkg apt-get sudo id curl dpkg-query locale-gen add-apt-repository rosdep runuser dnf zypper rpm df flock; do
+for tool in uname dpkg apt-get sudo id curl dpkg-query locale-gen add-apt-repository rosdep runuser dnf zypper rpm pacman df flock; do
     ln -s mock "$root/bin/$tool"
 done
 export PATH="$root/bin:$PATH"
@@ -39,6 +39,7 @@ set_os() { printf 'ID=ubuntu\nVERSION_ID=%s\nVERSION_CODENAME=%s\n' "$1" "$2" > 
 set_os_debian() { printf 'ID=debian\nVERSION_ID=%s\nVERSION_CODENAME=%s\n' "$1" "$2" > "$root/os-release"; }
 set_os_fedora() { printf 'ID=fedora\nVERSION_ID=%s\n' "$1" > "$root/os-release"; }
 set_os_opensuse() { printf 'ID=%s\nVERSION_ID=%s\n' "$1" "$2" > "$root/os-release"; }
+set_os_arch() { printf 'ID=arch\nVERSION_ID=%s\n' "$1" > "$root/os-release"; }
 run() {
     local expected=$1 script=$2 status=0
     shift 2
@@ -248,6 +249,24 @@ for shell in "${shells[@]}"; do
                 contains stderr 'ERROR E_OS:'
                 pass "unsupported openSUSE release rejected by environment: $shell / $script / $version"
             done
+            # Arch Linux is matched by its os-release id: its image reports a build date.
+            for distro in lyrical rolling; do
+                set_os_arch 20261130.0.633059
+                for TEST_ENV_ARCH in amd64 arm64; do
+                    run 0 "$script" "GET_ROS2_DISTRO=$distro" -- --dry-run
+                    selected "$script" "$distro"
+                    contains stdout 'Detected: Arch Linux (experimental)'
+                    pass "Arch Linux environment selection: $shell / $script / $TEST_ENV_ARCH / $distro"
+                done
+            done
+            set_os_arch 20261130.0.633059
+            run 0 "$script" -- --dry-run
+            selected "$script" rolling
+            pass "Arch Linux default environment uses Rolling: $shell / $script"
+            set_os_arch 20261130.0.633059
+            run 3 "$script" GET_ROS2_DISTRO=humble -- --dry-run
+            contains stderr 'ERROR E_DISTRO:'
+            pass "Arch Linux-incompatible environment distro rejected: $shell / $script"
         fi
     done
 done
