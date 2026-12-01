@@ -361,11 +361,17 @@ self-contained and no remote shell library is sourced at runtime. They are **not
 `sh build.sh` regenerates them, and CI generates them on the runner host before the target OS
 containers verify them. Their sources live in `lib/`,
 grouped by role: `core/` holds the shared shell toolkit (`header.sh`, `say-die.sh`,
-`privileges.sh`, `run.sh`, `apt.sh`, …) that both scripts reuse verbatim, `bootstrap/` holds
+`privileges.sh`, `run.sh`, …) that both scripts reuse verbatim, `bootstrap/` holds
 everything needed to reach a working ROS 2 repository (`detect-rhel.sh`, `usage-install.sh`,
-`setup-repository-source.sh`, …), and `features/` holds what installs and verifies ROS 2
-(`install-ros.sh`, `verify-ros.sh`, `next-steps.sh`, …). `build.sh` lists the fragments in the
-order each script runs them, so the grouping documents the code without changing behaviour.
+`prepare-source-environment.sh`, …), `features/` holds what installs and verifies ROS 2
+(`install-ros.sh`, `verify-ros.sh`, `next-steps.sh`, …), and `pkgmgr/` holds the
+package-manager-specific fragments in one directory per manager — `pkgmgr/apt/`,
+`pkgmgr/dnf/`, `pkgmgr/zypper/`, `pkgmgr/pacman/`, `pkgmgr/apk/` — each with the install
+wrapper (`apt.sh`, `dnf.sh`, …) and the repository bootstrap that manager needs
+(`repository-install.sh`, `repository-source.sh`, plus the RHEL `enable-repositories.sh` and
+`refresh-indexes.sh`). Adding an OS means adding a `pkgmgr/` directory and a detect fragment
+instead of editing the shared toolkit. `build.sh` lists the fragments in the order each script
+runs them, so the grouping documents the code without changing behaviour.
 
 The OS support tables are data, not code. Humans edit them in `data/*.toml`
 (`platforms.toml`, `distros.toml`, `bootstrap.toml`, `profiles.toml`), and

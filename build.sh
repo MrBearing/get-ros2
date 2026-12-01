@@ -45,9 +45,12 @@ fi
 #
 # The directories group the fragments by role, not by build order: core/ is the
 # shared shell toolkit, bootstrap/ is everything needed to reach a working ROS 2
-# repository, and features/ is what installs and verifies ROS 2 itself. The order
-# below is what the published script runs in, and stays fixed so the output is
-# reproducible.
+# repository, features/ is what installs and verifies ROS 2 itself, and pkgmgr/
+# holds the package-manager-specific fragments, one directory per manager (apt,
+# dnf, zypper, pacman, apk): the install wrapper plus the repository bootstrap
+# that manager needs. Adding a new OS therefore means adding one pkgmgr/ directory
+# and a detect fragment, not editing the shared toolkit. The order below is what
+# the published script runs in, and stays fixed so the output is reproducible.
 install_fragments='core/header.sh
 features/globals-install.sh
 generated/platform-table.sh
@@ -69,12 +72,12 @@ core/init-log.sh
 core/matches.sh
 core/diagnose.sh
 core/run.sh
-core/apt.sh
-core/dnf.sh
-bootstrap/enable-rhel-repositories.sh
-bootstrap/setup-repository-apt.sh
-bootstrap/setup-repository-rhel.sh
-bootstrap/refresh-rhel-indexes.sh
+pkgmgr/apt/apt.sh
+pkgmgr/dnf/dnf.sh
+pkgmgr/dnf/enable-repositories.sh
+pkgmgr/apt/repository-install.sh
+pkgmgr/dnf/repository-install.sh
+pkgmgr/dnf/refresh-indexes.sh
 features/verify-ros.sh
 features/install-ros.sh
 features/install-ros-rhel.sh
@@ -102,13 +105,13 @@ core/init-log-source.sh
 core/matches.sh
 core/diagnose-source.sh
 core/run.sh
-core/apt.sh
-core/dnf.sh
-core/zypper.sh
-core/pacman.sh
-core/apk.sh
-bootstrap/setup-repository-source.sh
-bootstrap/setup-repository-fedora.sh
+pkgmgr/apt/apt.sh
+pkgmgr/dnf/dnf.sh
+pkgmgr/zypper/zypper.sh
+pkgmgr/pacman/pacman.sh
+pkgmgr/apk/apk.sh
+pkgmgr/apt/repository-source.sh
+pkgmgr/dnf/repository-source.sh
 bootstrap/select-user.sh
 bootstrap/run-user.sh
 bootstrap/report-rosdep-coverage-source.sh
