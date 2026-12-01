@@ -43,7 +43,7 @@ preflight_disk() {
 }
 
 preflight_locks() {
-    for LOCK_FILE in /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/dnf/system-repo.lock; do
+    for LOCK_FILE in /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/dnf/system-repo.lock /lib/apk/db/lock; do
         [ -e "$LOCK_FILE" ] || continue
         flock -n -x "$LOCK_FILE" true </dev/null
         LOCK_STATUS=$?

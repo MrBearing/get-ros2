@@ -12,6 +12,8 @@ init_log() {
         REPAIR_HINT='sudo zypper --non-interactive verify'
     elif [ "${OS_IS_ARCH:-0}" = 1 ]; then
         REPAIR_HINT='sudo pacman -Syu'
+    elif [ "${OS_IS_ALPINE:-0}" = 1 ]; then
+        REPAIR_HINT='sudo apk fix'
     else
         REPAIR_HINT='sudo dpkg --configure -a'
     fi

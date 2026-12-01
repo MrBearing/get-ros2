@@ -19,8 +19,9 @@ detect_platform() {
         fedora) detect_fedora_source ;;
         opensuse-tumbleweed|opensuse-leap) detect_opensuse_source ;;
         arch) detect_arch_source ;;
+        alpine) detect_alpine_source ;;
         *)
-            die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. This installer supports Ubuntu LTS, Debian, Fedora, openSUSE, and Arch Linux for source builds, and does not support RHEL-based distributions, Linux Mint, or other derivatives. Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3 ;;
+            die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. This installer supports Ubuntu LTS, Debian, Fedora, openSUSE, Arch Linux, and Alpine Linux for source builds, and does not support RHEL-based distributions, Linux Mint, or other derivatives. Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3 ;;
     esac
     if [ "$OS_IS_ARCH" = 1 ]; then
         # Arch has neither dpkg nor rpm, and its os-release has no codename to query.
@@ -29,6 +30,15 @@ detect_platform() {
         case "$ARCH" in
             x86_64|aarch64) ;;
             *) die E_ARCH "Unsupported CPU architecture: $ARCH. A 64-bit Arch Linux installation (x86_64 or aarch64) is required." 3 ;;
+        esac
+    elif [ "$OS_IS_ALPINE" = 1 ]; then
+        # Alpine has neither dpkg nor rpm, its os-release has no codename to query,
+        # and its uname -m values match the musl port names rather than the deb names.
+        command -v apk >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'apk was not found. Run this installer in a standard Alpine Linux environment.' 3
+        ARCH=$(uname -m) || die E_DETECTION 'Unable to detect the package architecture.' 3
+        case "$ARCH" in
+            x86_64|aarch64) ;;
+            *) die E_ARCH "Unsupported CPU architecture: $ARCH. A 64-bit Alpine Linux installation (x86_64 or aarch64) is required." 3 ;;
         esac
     elif [ "$OS_IS_FEDORA" = 1 ] || [ "$OS_IS_OPENSUSE" = 1 ]; then
         # Neither Fedora nor openSUSE has dpkg, and neither os-release has a codename to query.

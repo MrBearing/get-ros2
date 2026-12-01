@@ -23,10 +23,12 @@ detect_platform() {
             die E_OS "Unsupported distribution: ${PRETTY_NAME:-openSUSE}. The official ROS 2 repository publishes no openSUSE packages at all. Run the source setup script instead: curl -fsSL https://get-ros2.com/setup-source.sh | sh. Official instructions: https://docs.ros.org/en/rolling/Installation/Alternatives/Ubuntu-Development-Setup.html" 3 ;;
         arch)
             die E_OS "Unsupported distribution: ${PRETTY_NAME:-Arch Linux}. The official ROS 2 repository publishes no Arch Linux packages at all. Run the source setup script instead: curl -fsSL https://get-ros2.com/setup-source.sh | sh. Official instructions: https://docs.ros.org/en/rolling/Installation/Alternatives/Ubuntu-Development-Setup.html" 3 ;;
+        alpine)
+            die E_OS "Unsupported distribution: ${PRETTY_NAME:-Alpine Linux}. The official ROS 2 repository publishes no Alpine Linux packages at all. Run the source setup script instead: curl -fsSL https://get-ros2.com/setup-source.sh | sh. Official instructions: https://docs.ros.org/en/rolling/Installation/Alternatives/Ubuntu-Development-Setup.html" 3 ;;
     esac
     case " $ID $ID_LIKE " in
         *' rhel '*|*' centos '*) detect_rhel; return 0 ;;
     esac
-    die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. This installer supports Ubuntu LTS and the RHEL 8, 9, and 10 family (including Rocky Linux, AlmaLinux, and CentOS Stream). Debian, Fedora, openSUSE, and Arch Linux are source build targets: run setup-source.sh. Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3
+    die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. This installer supports Ubuntu LTS and the RHEL 8, 9, and 10 family (including Rocky Linux, AlmaLinux, and CentOS Stream). Debian, Fedora, openSUSE, Arch Linux, and Alpine Linux are source build targets: run setup-source.sh. Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3
 }
 

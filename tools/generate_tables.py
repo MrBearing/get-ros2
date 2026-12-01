@@ -51,15 +51,15 @@ PLATFORM_REQUIRED = (
     "label",
     "status",
 )
-PLATFORM_MATCH_MODES = ("release", "codename", "id")
+PLATFORM_MATCH_MODES = ("release", "codename", "id", "prefix")
 PLATFORM_STATUSES = ("supported", "eol")
 PLATFORM_MODES = ("install", "source", "both")
-PLATFORM_PKG_MGRS = ("apt", "dnf", "zypper", "pacman")
+PLATFORM_PKG_MGRS = ("apt", "dnf", "zypper", "pacman", "apk")
 # A pkg_mgr whose distribution has no official ROS 2 repository package at all has
-# nothing to verify, so its rows carry no bootstrap_key. openSUSE and Arch Linux are
-# source-only everywhere, and their development tools come from the distribution
-# plus PyPI.
-NO_REPOSITORY_PKG_MGRS = ("zypper", "pacman")
+# nothing to verify, so its rows carry no bootstrap_key. openSUSE, Arch Linux, and
+# Alpine Linux are source-only everywhere, and their development tools come from the
+# distribution plus PyPI.
+NO_REPOSITORY_PKG_MGRS = ("zypper", "pacman", "apk")
 
 
 class DataError(Exception):
