@@ -8,6 +8,8 @@ Debian checks run through the reusable `check-debian.yml`, Fedora checks through
 
 Dependency resolution uses the same recursive package selection as the build (`demo_nodes_cpp`, `demo_nodes_py`, and `ros2run`), rather than every package in the source manifest. This avoids requiring binary dependencies of unrelated GUI packages/examples and still fails on unresolved dependencies in the tested closure. Artifacts record the selected paths in `build-package-paths.txt`. These checks do not validate a complete workspace build; the user's printed full-workspace build commands may require additional dependencies.
 
+Every source setup run reports the rosdep coverage of the development tools it installed, as `rosdep db --os=<os>:<version>` entries for the detected OS. The report is read-only, installs nothing, and never stops setup, so it is safe in every workflow; the setup logs of each source-build job record the counts. A target whose report names uncovered keys is a rosdistro coverage gap, not a setup defect: Alpine Linux 3.24 reports its missing keys there, which is why its CI has no compiled source build job.
+
 ## Concurrency
 
 The per-OS repository and published-source workflows accept these **Run workflow** inputs:
