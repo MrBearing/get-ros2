@@ -5,7 +5,7 @@ set -euo pipefail
 # Ubuntu shorthand so existing callers keep working.
 os=${SOURCE_BUILD_OS:-ubuntu}
 os_version=${SOURCE_BUILD_OS_VERSION:-${UBUNTU_VERSION:-}}
-case "$os" in ubuntu|debian|fedora|opensuse|arch) ;; *) echo 'SOURCE_BUILD_OS must be ubuntu, debian, fedora, opensuse, or arch.' >&2; exit 2 ;; esac
+case "$os" in ubuntu|debian|fedora|opensuse|arch|alpine) ;; *) echo 'SOURCE_BUILD_OS must be ubuntu, debian, fedora, opensuse, arch, or alpine.' >&2; exit 2 ;; esac
 if [[ $os == ubuntu ]]; then
     case ${os_version:-} in 22.04|24.04|26.04) ;; *) echo 'UBUNTU_VERSION must be 22.04, 24.04, or 26.04.' >&2; exit 2 ;; esac
     case "$os_version:${SOURCE_BUILD_DISTRO:-}" in
@@ -38,12 +38,19 @@ elif [[ $os == opensuse ]]; then
         16.1:|16.1:lyrical) distro=lyrical ;;
         *) echo 'Unsupported openSUSE/source distribution combination.' >&2; exit 2 ;;
     esac
-else
+elif [[ $os == arch ]]; then
     # Arch Linux publishes no ROS 2 packages at all, and its image is named after the distro.
     case ${os_version:-} in arch) ;; *) echo 'SOURCE_BUILD_OS_VERSION must be arch for Arch Linux.' >&2; exit 2 ;; esac
     case "$os_version:${SOURCE_BUILD_DISTRO:-}" in
         arch:|arch:lyrical|arch:rolling) distro=${SOURCE_BUILD_DISTRO:-rolling} ;;
         *) echo 'Unsupported Arch Linux/source distribution combination.' >&2; exit 2 ;;
+    esac
+else
+    # Alpine Linux publishes no ROS 2 packages at all, and its image carries the release.
+    case ${os_version:-} in 3.24) ;; *) echo 'SOURCE_BUILD_OS_VERSION must be 3.24 for Alpine Linux.' >&2; exit 2 ;; esac
+    case "$os_version:${SOURCE_BUILD_DISTRO:-}" in
+        3.24:|3.24:lyrical|3.24:rolling) distro=${SOURCE_BUILD_DISTRO:-rolling} ;;
+        *) echo 'Unsupported Alpine Linux/source distribution combination.' >&2; exit 2 ;;
     esac
 fi
 # The container image to run: "$os:$os_version" everywhere except openSUSE and Arch Linux,
@@ -77,6 +84,12 @@ if [[ ${GITHUB_ACTIONS:-} == true ]]; then
 fi
 # shellcheck disable=SC2191  # the docker -e arguments are literal "NAME=value" strings.
 settings=(-e SOURCE_BUILD_WORKERS="${SOURCE_BUILD_WORKERS:-}" -e SOURCE_BUILD_JOBS="${SOURCE_BUILD_JOBS:-}" -e SOURCE_BUILD_DISTRO="$distro")
+# The Alpine base image ships busybox ash only, so install bash before the test script runs.
+# The prepared image keeps bash, so only the first phase pays for the installation.
+test_command=(bash)
+if [[ $os == alpine ]]; then
+    test_command=(sh -c 'apk add --no-cache --quiet bash >/dev/null; exec bash "$@"' sh)
+fi
 collect() {
     local container=$1 target="_ci/source-build/$1" item
     mkdir -p "$target"
@@ -88,7 +101,7 @@ collect() {
 # Keep the direct uncached invocation available for local checks.
 if [[ $action == all && $cache == off && $profile != benchmark ]]; then
     docker run --name source-build "${common[@]}" "${settings[@]}" -e SOURCE_BUILD_CACHE=off \
-        -e SOURCE_BUILD_PROFILE="$profile" "$base_image" bash tests/source-build.sh "$installer"
+        -e SOURCE_BUILD_PROFILE="$profile" "$base_image" "${test_command[@]}" tests/source-build.sh "$installer"
     exit 0
 fi
 image=get-ros2-source-benchmark
@@ -100,7 +113,7 @@ if [[ $action != build ]]; then
     [[ $profile != benchmark ]] || prepare_profile=auto
     docker run --name source-build-prepare "${common[@]}" "${settings[@]}" \
         -e SOURCE_BUILD_PHASE=prepare -e SOURCE_BUILD_CACHE="$prepare_cache" -e SOURCE_BUILD_PROFILE="$prepare_profile" \
-        "$base_image" bash tests/source-build.sh "$installer"
+        "$base_image" "${test_command[@]}" tests/source-build.sh "$installer"
     docker commit source-build-prepare "$image" >/dev/null
     collect source-build-prepare
     printf 'prepare_seconds=%s\n' "$((SECONDS - prepare_started))" > _ci/source-build/source-build-prepare/phase-metrics.txt
@@ -129,7 +142,7 @@ for mode in "${modes[@]}"; do
     if [[ $build_cache == on ]]; then mount=(-v "$PWD/_ci/source-cache:/cache"); fi
     docker run --name "$container" "${common[@]}" "${settings[@]}" "${mount[@]}" \
         -e SOURCE_BUILD_PHASE=build -e SOURCE_BUILD_PROFILE="$build_profile" -e SOURCE_BUILD_CACHE="$build_cache" \
-        "$image" bash tests/source-build.sh "$installer" || status=1
+        "$image" "${test_command[@]}" tests/source-build.sh "$installer" || status=1
     collect "$container"
     printf 'container_seconds=%s\n' "$((SECONDS - build_started))" > "_ci/source-build/$container/phase-metrics.txt"
     docker rm "$container" >/dev/null

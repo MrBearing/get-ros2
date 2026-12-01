@@ -31,6 +31,9 @@ case "${ID:?Unsupported container image:} $VERSION_ID:${SOURCE_BUILD_DISTRO:-}" 
     opensuse-leap\ 16.1:|opensuse-leap\ 16.1:lyrical) distro=lyrical ;;
     # Arch Linux reports its image build date as VERSION_ID, so only its id identifies it.
     arch\ *) distro=${SOURCE_BUILD_DISTRO:-rolling} ;;
+    # Alpine Linux reports a patch version, so the row matches the 3.24 prefix.
+    alpine\ 3.24*:) distro=rolling ;;
+    alpine\ 3.24*:lyrical|alpine\ 3.24*:rolling) distro=$SOURCE_BUILD_DISTRO ;;
     *) echo 'Unsupported OS/source distribution combination.' >&2; exit 2 ;;
 esac
 setup_args=(--yes --distro "$distro")
@@ -52,6 +55,9 @@ if [[ $phase != build ]]; then
     elif [[ $ID == arch ]]; then
         pacman -Sy --noconfirm
         pacman -S --needed --noconfirm sudo time util-linux shadow
+    elif [[ $ID == alpine ]]; then
+        apk update --no-cache
+        apk add --no-cache --quiet sudo time util-linux shadow
     else
         apt-get -o APT::Update::Error-Mode=any update
         apt-get install -y --no-install-recommends sudo ca-certificates time
@@ -72,7 +78,8 @@ runuser -u builder -- env DISTRO="$distro" SKIP_KEYS="$skip" BUILD_HELPER="$dire
 set -euo pipefail
 cd "$HOME"
 export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
-[[ $(locale charmap) == UTF-8 ]]
+# musl treats every locale as UTF-8 and ships no locale utility to confirm it.
+if command -v locale >/dev/null 2>&1; then [[ $(locale charmap) == UTF-8 ]]; fi
 packages=(demo_nodes_cpp demo_nodes_py ros2run)
 if [[ $BUILD_PHASE != build ]]; then
     mkdir -p "ros2_$DISTRO/src"

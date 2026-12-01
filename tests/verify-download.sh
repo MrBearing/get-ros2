@@ -6,6 +6,9 @@ sandbox=$(mktemp -d /tmp/get-ros2-download-tests.XXXXXXXX)
 trap 'rm -r -- "$sandbox"' EXIT
 mkdir "$sandbox/bin" "$sandbox/original" "$sandbox/downloads"
 export TEST_SANDBOX=$sandbox TEST_EXECUTED=$sandbox/executed
+# Alpine Linux ships mktemp as /bin/mktemp, so resolve the absolute path here.
+TEST_MKTEMP=$(command -v mktemp)
+export TEST_MKTEMP
 cat > "$sandbox/original/install.sh" <<'INSTALLER'
 #!/bin/sh
 printf 'executed\n' >> "$TEST_EXECUTED"
@@ -17,7 +20,7 @@ done
 cat > "$sandbox/bin/mktemp" <<'MOCK'
 #!/bin/sh
 [ "$SCENARIO" != directory_failure ] || exit 1
-exec /usr/bin/mktemp -d "$TEST_SANDBOX/downloads/run space.XXXXXXXX"
+exec "$TEST_MKTEMP" -d "$TEST_SANDBOX/downloads/run space.XXXXXXXX"
 MOCK
 cat > "$sandbox/bin/curl" <<'MOCK'
 #!/usr/bin/env bash

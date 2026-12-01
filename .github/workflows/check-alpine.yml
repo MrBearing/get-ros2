@@ -1,0 +1,81 @@
+name: Check the Alpine Linux target
+
+on:
+  workflow_call:
+    inputs:
+      alpine:
+        required: true
+        type: string
+      source:
+        required: true
+        type: string
+
+      source_profile:
+        type: string
+        default: auto
+      source_package_workers:
+        type: string
+        default: ''
+      source_compiler_jobs:
+        type: string
+        default: ''
+
+      source_cache:
+        type: string
+        default: 'on'
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Shell and failure checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Validate the test configuration
+        env:
+          ALPINE_RELEASE: ${{ inputs.alpine }}
+          INSTALLER_SOURCE: ${{ inputs.source }}
+        run: |
+          case "$ALPINE_RELEASE" in 3.24) ;; *) exit 1 ;; esac
+          case "$INSTALLER_SOURCE" in repository|published) ;; *) exit 1 ;; esac
+      - name: Generate the scripts from data/ and lib/
+        run: |
+          sh build.sh
+          python3 tools/generate_tables.py --check
+          bash tests/data-consistency.sh
+      - name: Check the installer inside the target OS
+        env:
+          ALPINE_RELEASE: ${{ inputs.alpine }}
+          INSTALLER_SOURCE: ${{ inputs.source }}
+        run: |
+          mkdir _ci
+          # The Alpine base image ships busybox ash only, so the entry point script
+          # installs bash and shellcheck with apk before handing the suite over.
+          docker run --rm --init --dns 1.1.1.1 --dns 8.8.8.8 \
+            -v "$PWD:/workspace:ro" -v "$PWD/_ci:/artifacts" -w /workspace \
+            -e ALPINE_RELEASE -e INSTALLER_SOURCE \
+            "alpine:3.24" sh -eu /workspace/.github/scripts/alpine-check.sh
+      - name: Preserve the exact tested source script
+        uses: actions/upload-artifact@v7
+        with:
+          name: setup-source-alpine-${{ inputs.alpine }}-${{ inputs.source }}
+          path: _ci/setup-source.sh
+          retention-days: 1
+          if-no-files-found: error
+
+  source-build:
+    if: inputs.source == 'repository'
+    needs: checks
+    uses: ./.github/workflows/check-source.yml
+    with:
+      alpine: ${{ inputs.alpine }}
+      source: repository
+      profile: ${{ inputs.source_profile }}
+      package_workers: ${{ inputs.source_package_workers }}
+      compiler_jobs: ${{ inputs.source_compiler_jobs }}
+      cache_mode: ${{ inputs.source_cache }}

@@ -60,6 +60,15 @@ status=0
 SOURCE_BUILD_OS=arch SOURCE_BUILD_OS_VERSION=tumbleweed run || status=$?
 [[ $status == 2 && ! -s $GITHUB_OUTPUT ]]; pass 'unsupported Arch Linux release rejected'
 unset SOURCE_BUILD_OS SOURCE_BUILD_OS_VERSION
+SOURCE_BUILD_OS=alpine SOURCE_BUILD_OS_VERSION=3.24 run
+alpine_prefix=$(sed -n 's/^prefix=//p' "$GITHUB_OUTPUT")
+[[ $alpine_prefix == "compiler-v1-alpine-3.24-amd64-$namespace-" ]]; pass 'Alpine Linux release scopes the compiler cache'
+[[ $alpine_prefix != "$prefix" && $alpine_prefix != "$debian_prefix" && $alpine_prefix != "$fedora_prefix" && $alpine_prefix != "$opensuse_prefix" && $alpine_prefix != "$arch_prefix" ]]; pass 'Alpine Linux caches never share entries with other families'
+[[ $(sed -n 's/^download_prefix=//p' "$GITHUB_OUTPUT") == "cargo-downloads-v1-alpine-3.24-amd64-" ]]; pass 'Alpine Linux download cache is release-scoped'
+status=0
+SOURCE_BUILD_OS=alpine SOURCE_BUILD_OS_VERSION=3.20 run || status=$?
+[[ $status == 2 && ! -s $GITHUB_OUTPUT ]]; pass 'unsupported Alpine Linux release rejected'
+unset SOURCE_BUILD_OS SOURCE_BUILD_OS_VERSION
 source_new=$(printf newsource | sha256sum); source_new=${source_new%% *}
 printf 'namespace=%s\nsource=%s\n' "$namespace" "$source_new" > "$sandbox/context"
 run; [[ $(sed -n 's/^prefix=//p' "$GITHUB_OUTPUT") == "$prefix" && $(sed -n 's/^key=//p' "$GITHUB_OUTPUT") != "$key" ]]; pass 'new sources permit compatible C++ restores'

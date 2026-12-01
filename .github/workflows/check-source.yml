@@ -18,6 +18,9 @@ on:
       arch:
         type: string
         default: ''
+      alpine:
+        type: string
+        default: ''
       source:
         required: true
         type: string
@@ -44,7 +47,7 @@ permissions:
 
 jobs:
   build:
-    name: Source build (${{ inputs.distro || 'stable' }}, ${{ inputs.arch || inputs.opensuse || inputs.fedora || inputs.debian || inputs.ubuntu }}, ${{ matrix.arch }})
+    name: Source build (${{ inputs.distro || 'stable' }}, ${{ inputs.alpine || inputs.arch || inputs.opensuse || inputs.fedora || inputs.debian || inputs.ubuntu }}, ${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ (inputs.profile == 'benchmark' || inputs.cache_mode == 'benchmark') && 240 || 120 }}
     strategy:
@@ -57,8 +60,8 @@ jobs:
             runner: ubuntu-24.04-arm
     env:
       SOURCE_BUILD_DISTRO: ${{ inputs.distro }}
-      SOURCE_BUILD_OS: ${{ inputs.arch != '' && 'arch' || (inputs.opensuse != '' && 'opensuse' || (inputs.fedora != '' && 'fedora' || (inputs.debian != '' && 'debian' || 'ubuntu'))) }}
-      SOURCE_BUILD_OS_VERSION: ${{ inputs.arch != '' && inputs.arch || (inputs.opensuse != '' && inputs.opensuse || (inputs.fedora != '' && inputs.fedora || (inputs.debian != '' && inputs.debian || inputs.ubuntu))) }}
+      SOURCE_BUILD_OS: ${{ inputs.alpine != '' && 'alpine' || (inputs.arch != '' && 'arch' || (inputs.opensuse != '' && 'opensuse' || (inputs.fedora != '' && 'fedora' || (inputs.debian != '' && 'debian' || 'ubuntu')))) }}
+      SOURCE_BUILD_OS_VERSION: ${{ inputs.alpine != '' && inputs.alpine || (inputs.arch != '' && inputs.arch || (inputs.opensuse != '' && inputs.opensuse || (inputs.fedora != '' && inputs.fedora || (inputs.debian != '' && inputs.debian || inputs.ubuntu)))) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -71,11 +74,12 @@ jobs:
           FEDORA_VERSION: ${{ inputs.fedora }}
           OPENSUSE_RELEASE: ${{ inputs.opensuse }}
           ARCH_RELEASE: ${{ inputs.arch }}
+          ALPINE_RELEASE: ${{ inputs.alpine }}
         run: |
-          case "$UBUNTU_VERSION:$DEBIAN_CODENAME:$FEDORA_VERSION:$OPENSUSE_RELEASE:$ARCH_RELEASE" in
-            22.04::::) ;;
-            24.04::::) ;;
-            26.04::::) ;;
+          case "$UBUNTU_VERSION:$DEBIAN_CODENAME:$FEDORA_VERSION:$OPENSUSE_RELEASE:$ARCH_RELEASE:$ALPINE_RELEASE" in
+            22.04:::::) ;;
+            24.04:::::) ;;
+            26.04:::::) ;;
             :bookworm::::) ;;
             :trixie::::) ;;
             ::43:::) ;;
@@ -83,6 +87,7 @@ jobs:
             :::tumbleweed:) ;;
             :::16.1:) ;;
             ::::arch) ;;
+            :::::3.24) ;;
             *) exit 1 ;;
           esac
           mkdir -p _ci/source-input
