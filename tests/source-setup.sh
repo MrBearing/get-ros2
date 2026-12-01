@@ -64,6 +64,14 @@ case "$name" in
             init) touch "$TEST_SOURCE_ROOT/rosdep-default.list" ;;
             update) [[ $HOME == "$TEST_SOURCE_ROOT/home" ]]; [[ -z ${ROS_HOME:-} ]]; touch "$HOME/cache-updated" ;;
             --version) echo 'rosdep test version' ;;
+            db)
+                # rosdep db prints "<key> -> <packages>" for the keys the OS has entries for.
+                [[ $2 == --os=* ]] || exit 9
+                if [[ $DB_FAIL == 1 ]]; then exit 3; fi
+                for db_key in $DB_KEYS; do
+                    if [[ $db_key == "$DB_DROP" ]]; then continue; fi
+                    printf '%s -> %s\n' "$db_key" "$db_key"
+                done ;;
             *) exit 99 ;;
         esac ;;
     cc|c++|cmake|git|vcs|colcon|locale-gen|add-apt-repository|python3) ;;
@@ -92,6 +100,9 @@ APT_VERSION=1.3.0~resolute
 FAIL_TOOL=''
 FAIL_MATCH=''
 FAIL_TEXT='Connection timed out'
+DB_KEYS='cmake git python3-pip python3-pytest-cov python3-mypy python3-pytest python3-pytest-mock python3-pytest-timeout python3-flake8-docstrings python3-flake8-blind-except python3-flake8-builtins python3-flake8-class-newline python3-flake8-comprehensions python3-flake8-deprecated python3-flake8-import-order python3-flake8-quotes'
+DB_DROP=''
+DB_FAIL=0
 CONFIG
     printf '%s\n' "$@" >> "$root/config"
     printf 'ID=ubuntu\nVERSION_ID=26.04\nVERSION_CODENAME=resolute\n' > "$root/os-release"
@@ -121,6 +132,31 @@ run() {
 }
 contains() { grep -Fq -- "$2" "$root/$1" || { cat "$root/$1" >&2; echo "Missing: $2" >&2; exit 1; }; }
 absent() { if grep -Fq -- "$2" "$root/$1"; then cat "$root/$1" >&2; exit 1; fi; }
+# The coverage report must stay read-only: rosdep db is the only verb it may use.
+report_is_read_only() {
+    absent calls 'rosdep install'
+    absent calls 'rosdep keys'
+    absent calls 'rosdep resolve'
+    absent calls 'rosdep check'
+}
+# Development tool keys rosdistro can resolve, per distribution. The pip and colcon
+# names, build-essential, ros-dev-tools, and the retired pytest packages have no
+# rosdep rule on any operating system, so the report skips them.
+tool_count_for() {
+    case "$1" in
+        humble) echo 12 ;;
+        jazzy) echo 11 ;;
+        lyrical | rolling) echo 8 ;;
+    esac
+}
+# The pip-based targets install rosdep, vcstool, and colcon under their PyPI names,
+# which no rosdep rule covers, so only the python3-* keys are counted: mypy, pytest,
+# pytest-mock, and pytest-timeout.
+pip_tool_count_for() {
+    case "$1" in
+        lyrical | rolling) echo 4 ;;
+    esac
+}
 count=0
 pass() { count=$((count+1)); printf 'ok %s - %s\n' "$count" "$*"; }
 # Expected hints come from the script under test, so the shared failure fixtures
@@ -155,6 +191,12 @@ for shell in "${shells[@]}"; do
             if [[ $distro == lyrical || $distro == rolling ]]; then absent calls python3-flake8; fi
             contains stdout "https://raw.githubusercontent.com/ros2/ros2/$distro/ros2.repos"
             contains stdout "rosdep install --from-paths src --ignore-src --rosdistro $distro"
+            # rosdep keys Ubuntu by codename, and the mock database covers every key
+            # setup installs for this distribution.
+            tool_count=$(tool_count_for "$distro")
+            contains calls "rosdep db --os=ubuntu:$codename"
+            contains stdout "rosdep coverage for ubuntu:$codename: $tool_count of $tool_count development tool keys resolve."
+            report_is_read_only
             pass "$shell / $version / $arch / $distro"
         done
     done
@@ -201,6 +243,10 @@ for shell in "${shells[@]}"; do
             contains stdout "ROS 2 $distro source-build environment setup completed."
             contains stdout 'Debian is a source-only target'
             contains stdout "https://raw.githubusercontent.com/ros2/ros2/$distro/ros2.repos"
+            contains calls "rosdep db --os=debian:$codename"
+            tool_count=$(tool_count_for "$distro")
+            contains stdout "rosdep coverage for debian:$codename: $tool_count of $tool_count development tool keys resolve."
+            report_is_read_only
             absent calls 'add-apt-repository'
             absent calls 'software-properties-common'
             absent calls "ros-$distro-desktop"
@@ -247,6 +293,10 @@ for shell in "${shells[@]}"; do
             contains calls "rosdep update --rosdistro $distro"
             contains stdout 'Fedora is a source-only target'
             contains stdout "ROS 2 $distro source-build environment setup completed."
+            contains calls "rosdep db --os=fedora:$version"
+            tool_count=$(tool_count_for "$distro")
+            contains stdout "rosdep coverage for fedora:$version: $tool_count of $tool_count development tool keys resolve."
+            report_is_read_only
             contains stdout "https://raw.githubusercontent.com/ros2/ros2/$distro/ros2.repos"
             absent calls 'locale-gen'
             absent calls 'apt-get'
@@ -314,6 +364,12 @@ for shell in "${shells[@]}"; do
             contains calls "rosdep update --rosdistro $distro"
             contains stdout 'openSUSE is an experimental source-only target'
             contains stdout "ROS 2 $distro source-build environment setup completed."
+            # The report uses the openSUSE release rosdep is queried with, and the mock
+            # database covers every python3-* key pip installs.
+            tool_count=$(pip_tool_count_for "$distro")
+            contains calls "rosdep db --os=opensuse:$release"
+            contains stdout "rosdep coverage for opensuse:$release: $tool_count of $tool_count development tool keys resolve."
+            report_is_read_only
             contains stdout "https://raw.githubusercontent.com/ros2/ros2/$distro/ros2.repos"
             # PyPI names replace the distribution packages openSUSE does not publish.
             contains calls 'mypy pytest pytest-mock pytest-repeat pytest-rerunfailures pytest-timeout pytest-runner'
@@ -385,6 +441,10 @@ for shell in "${shells[@]}"; do
             contains calls "rosdep update --rosdistro $distro"
             contains stdout 'Arch Linux is an experimental source-only target'
             contains stdout "ROS 2 $distro source-build environment setup completed."
+            tool_count=$(pip_tool_count_for "$distro")
+            contains calls 'rosdep db --os=arch:arch'
+            contains stdout "rosdep coverage for arch:arch: $tool_count of $tool_count development tool keys resolve."
+            report_is_read_only
             contains stdout "https://raw.githubusercontent.com/ros2/ros2/$distro/ros2.repos"
             # Arch's locale-gen reads /etc/locale.gen only, like Debian's.
             contains stdout 'Enable the UTF-8 locale in the locale list'
@@ -436,6 +496,11 @@ for shell in "${shells[@]}"; do
             contains calls "rosdep update --rosdistro $distro"
             contains stdout 'Alpine Linux is an experimental source-only target'
             contains stdout "ROS 2 $distro source-build environment setup completed."
+            # rosdep keys Alpine by the two-component version, not the patch version.
+            tool_count=$(pip_tool_count_for "$distro")
+            contains calls 'rosdep db --os=alpine:3.24'
+            contains stdout "rosdep coverage for alpine:3.24: $tool_count of $tool_count development tool keys resolve."
+            report_is_read_only
             contains stdout "https://raw.githubusercontent.com/ros2/ros2/$distro/ros2.repos"
             # PyPI names replace the distribution packages Alpine does not publish.
             contains calls 'mypy pytest pytest-mock pytest-repeat pytest-rerunfailures pytest-timeout pytest-runner'
@@ -485,6 +550,33 @@ for shell in "${shells[@]}"; do
     contains stderr 'Alpine Linux edge and pre-release versions are not supported'
     absent calls apk
     pass "Alpine Linux edge is rejected: $shell"
+    # The coverage report is a report: a key rosdep cannot resolve must be named
+    # without changing what setup installs, and a rosdep failure must not stop setup.
+    reset 'DB_DROP=python3-pytest-timeout'
+    run 0 "$shell" "$root/setup.sh" --yes
+    contains stdout 'rosdep coverage for ubuntu:resolute: 7 of 8 development tool keys resolve.'
+    contains stdout 'rosdep has no entry for these setup tool keys on ubuntu:resolute: python3-pytest-timeout.'
+    contains stdout 'A workspace '"'"'rosdep install'"'"' stops on any key rosdep cannot resolve for this OS.'
+    contains stdout 'ROS 2 rolling source-build environment setup completed.'
+    contains calls 'ros-dev-tools'
+    report_is_read_only
+    pass "coverage report names an uncovered key: $shell"
+    reset 'DB_DROP=python3-pytest-timeout' 'DB_FAIL=0'
+    printf 'ID=alpine\nVERSION_ID=3.24.4\n' > "$root/os-release"
+    run 0 "$shell" "$root/setup.sh" --yes
+    contains stdout 'rosdep coverage for alpine:3.24: 3 of 4 development tool keys resolve.'
+    contains stdout 'rosdep has no entry for these setup tool keys on alpine:3.24: python3-pytest-timeout.'
+    contains calls 'pip install --quiet --no-input --break-system-packages --root-user-action=ignore'
+    contains stdout 'ROS 2 rolling source-build environment setup completed.'
+    report_is_read_only
+    pass "coverage report names an uncovered pip tool key: $shell"
+    reset 'DB_FAIL=1'
+    run 0 "$shell" "$root/setup.sh" --yes
+    contains stdout 'The rosdep coverage report for ubuntu:resolute was unavailable (exit 3). Setup is unaffected.'
+    contains stdout 'ROS 2 rolling source-build environment setup completed.'
+    absent stdout 'development tool keys resolve'
+    report_is_read_only
+    pass "coverage report failure does not stop setup: $shell"
     for answer in y yes no empty invalid eof; do
         reset
         # Reuse the terminal driver with this script's completion message.
@@ -498,6 +590,7 @@ run 0 sh "$root/setup.sh" --dry-run
 absent calls apt-get
 absent calls rosdep
 absent calls sudo
+absent stdout 'development tool keys resolve'
 [[ ! -f $HOME/cache-updated && -z $(find "$root" -maxdepth 1 -name 'run.*') ]]
 pass 'dry run makes no changes'
 run 5 sh "$root/setup.sh"
