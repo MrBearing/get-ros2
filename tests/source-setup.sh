@@ -42,6 +42,9 @@ case "$name" in
     pacman)
         [[ $LC_ALL == C && $DEBIAN_FRONTEND == noninteractive ]]
         [[ -z $(cat) ]] ;;
+    apk)
+        [[ $LC_ALL == C && $DEBIAN_FRONTEND == noninteractive ]]
+        [[ -z $(cat) ]] ;;
     id)
         if [[ $1 == -un ]]; then echo developer
         elif [[ $# == 2 ]]; then echo 1000
@@ -68,7 +71,7 @@ case "$name" in
 esac
 MOCK
 chmod +x "$root/bin/mock"
-for tool in uname dpkg dpkg-query rpm dnf zypper pacman id getent runuser sudo curl apt-get rosdep cc c++ cmake git vcs colcon locale-gen add-apt-repository python3; do ln -s mock "$root/bin/$tool"; done
+for tool in uname dpkg dpkg-query rpm dnf zypper pacman apk id getent runuser sudo curl apt-get rosdep cc c++ cmake git vcs colcon locale-gen add-apt-repository python3; do ln -s mock "$root/bin/$tool"; done
 export PATH="$root/bin:$PATH"
 sha=$(printf 'test repository package\n' | sha256sum); sha=${sha%% *}
 sed -E -e "s|/etc/os-release|$root/os-release|g" \
@@ -417,6 +420,71 @@ for shell in "${shells[@]}"; do
         absent calls pacman
         pass "Arch Linux rejects an unsupported distribution: $shell / $distro"
     done
+    # Alpine Linux publishes no ROS 2 packages and none of the python3-* development
+    # packages, so pip supplies the developer tools. musl treats every locale as UTF-8
+    # and ships no locale-gen, so setup must not touch the locale at all.
+    for distro in rolling lyrical; do
+        for arch in x86_64 aarch64; do
+            reset "ARCH=$arch"
+            printf 'ID=alpine\nVERSION_ID=3.24.4\n' > "$root/os-release"
+            run 0 "$shell" "$root/setup.sh" --yes --distro "$distro"
+            contains stdout "Detected: Alpine Linux 3.24 (experimental) / $arch"
+            contains calls 'apk update --no-cache'
+            contains calls 'apk add --no-cache --quiet ca-certificates curl build-base cmake git make patch wget python3 python3-dev py3-pip'
+            contains calls 'python3 -m pip install --quiet --no-input --break-system-packages'
+            contains calls 'pip install --quiet --no-input --break-system-packages --root-user-action=ignore rosdep vcstool colcon-core colcon-common-extensions colcon-ros'
+            contains calls "rosdep update --rosdistro $distro"
+            contains stdout 'Alpine Linux is an experimental source-only target'
+            contains stdout "ROS 2 $distro source-build environment setup completed."
+            contains stdout "https://raw.githubusercontent.com/ros2/ros2/$distro/ros2.repos"
+            # PyPI names replace the distribution packages Alpine does not publish.
+            contains calls 'mypy pytest pytest-mock pytest-repeat pytest-rerunfailures pytest-timeout pytest-runner'
+            absent calls python3-mypy
+            absent calls python3-pytest
+            # musl has no locale archive to generate.
+            absent calls 'locale-gen'
+            absent stdout 'Enable the UTF-8 locale in the locale list'
+            absent calls 'apt-get'
+            absent calls 'dpkg'
+            absent calls dnf
+            absent calls zypper
+            absent calls pacman
+            absent calls rpm
+            absent calls 'add-apt-repository'
+            absent calls 'ros2-apt-source'
+            absent calls 'ros2-release'
+            absent calls 'ros-dev-tools'
+            absent calls 'build-essential'
+            absent calls "ros-$distro-desktop"
+            absent calls 'vcs import'
+            absent calls 'colcon build'
+            [[ -f $HOME/cache-updated ]]
+            pass "Alpine Linux source setup: $shell / $arch / $distro"
+        done
+    done
+    for distro in humble jazzy; do
+        reset
+        printf 'ID=alpine\nVERSION_ID=3.24.4\n' > "$root/os-release"
+        run 3 "$shell" "$root/setup.sh" --yes --distro "$distro"
+        contains stderr 'ERROR E_DISTRO:'
+        absent calls apk
+        pass "Alpine Linux rejects an unsupported distribution: $shell / $distro"
+    done
+    for version in 3.20 3.21 3.22 3.23 3.25 3.25.0_alpha20261128; do
+        reset
+        printf 'ID=alpine\nVERSION_ID=%s\n' "$version" > "$root/os-release"
+        run 3 "$shell" "$root/setup.sh" --yes --distro lyrical
+        contains stderr 'ERROR E_OS:'
+        absent calls apk
+        pass "Alpine Linux rejects an unsupported release: $shell / $version"
+    done
+    reset
+    printf 'ID=alpine\nVERSION_ID=edge\n' > "$root/os-release"
+    run 3 "$shell" "$root/setup.sh" --yes --distro lyrical
+    contains stderr 'ERROR E_OS:'
+    contains stderr 'Alpine Linux edge and pre-release versions are not supported'
+    absent calls apk
+    pass "Alpine Linux edge is rejected: $shell"
     for answer in y yes no empty invalid eof; do
         reset
         # Reuse the terminal driver with this script's completion message.
@@ -560,12 +628,12 @@ for os_id in centos rocky almalinux; do
     absent calls apt-get
     pass "RHEL-family source build rejected: $os_id"
 done
-for os_id in gentoo nixos slackware alpine; do
+for os_id in gentoo nixos slackware; do
     reset
     printf 'ID=%s\nVERSION_ID=1\nVERSION_CODENAME=release\n' "$os_id" > "$root/os-release"
     run 3 sh "$root/setup.sh" --yes
     contains stderr 'ERROR E_OS:'
-    contains stderr 'supports Ubuntu LTS, Debian, Fedora, openSUSE, and Arch Linux for source builds'
+    contains stderr 'supports Ubuntu LTS, Debian, Fedora, openSUSE, Arch Linux, and Alpine Linux for source builds'
     absent calls dnf
     absent calls apt-get
     pass "rosdep-known distribution rejected for source builds: $os_id"

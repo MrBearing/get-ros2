@@ -24,7 +24,7 @@ case "$name:$*" in
 esac
 MOCK
 chmod +x "$root/bin/mock"
-for tool in uname dpkg apt-get sudo id curl dpkg-query locale-gen add-apt-repository rosdep runuser dnf zypper rpm pacman df flock; do
+for tool in uname dpkg apt-get sudo id curl dpkg-query locale-gen add-apt-repository rosdep runuser dnf zypper rpm pacman apk df flock; do
     ln -s mock "$root/bin/$tool"
 done
 export PATH="$root/bin:$PATH"
@@ -40,6 +40,7 @@ set_os_debian() { printf 'ID=debian\nVERSION_ID=%s\nVERSION_CODENAME=%s\n' "$1" 
 set_os_fedora() { printf 'ID=fedora\nVERSION_ID=%s\n' "$1" > "$root/os-release"; }
 set_os_opensuse() { printf 'ID=%s\nVERSION_ID=%s\n' "$1" "$2" > "$root/os-release"; }
 set_os_arch() { printf 'ID=arch\nVERSION_ID=%s\n' "$1" > "$root/os-release"; }
+set_os_alpine() { printf 'ID=alpine\nVERSION_ID=%s\n' "$1" > "$root/os-release"; }
 run() {
     local expected=$1 script=$2 status=0
     shift 2
@@ -267,6 +268,30 @@ for shell in "${shells[@]}"; do
             run 3 "$script" GET_ROS2_DISTRO=humble -- --dry-run
             contains stderr 'ERROR E_DISTRO:'
             pass "Arch Linux-incompatible environment distro rejected: $shell / $script"
+            # Alpine Linux reports a patch version, so the row matches the 3.24 prefix.
+            for distro in lyrical rolling; do
+                set_os_alpine 3.24.4
+                for TEST_ENV_ARCH in amd64 arm64; do
+                    run 0 "$script" "GET_ROS2_DISTRO=$distro" -- --dry-run
+                    selected "$script" "$distro"
+                    contains stdout 'Detected: Alpine Linux 3.24 (experimental)'
+                    pass "Alpine Linux environment selection: $shell / $script / $TEST_ENV_ARCH / $distro"
+                done
+            done
+            set_os_alpine 3.24
+            run 0 "$script" -- --dry-run
+            selected "$script" rolling
+            pass "Alpine Linux default environment uses Rolling: $shell / $script"
+            set_os_alpine 3.24.4
+            run 3 "$script" GET_ROS2_DISTRO=humble -- --dry-run
+            contains stderr 'ERROR E_DISTRO:'
+            pass "Alpine Linux-incompatible environment distro rejected: $shell / $script"
+            for version in 3.20 3.25 edge; do
+                set_os_alpine "$version"
+                run 3 "$script" GET_ROS2_DISTRO=lyrical -- --dry-run
+                contains stderr 'ERROR E_OS:'
+                pass "unsupported Alpine release rejected by environment: $shell / $script / $version"
+            done
         fi
     done
 done

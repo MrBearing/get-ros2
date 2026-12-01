@@ -233,7 +233,7 @@ contains stderr 'ERROR E_DISTRO:'
 read_only
 pass 'incompatible ROS distribution on RHEL'
 
-for spec in '12 bookworm debian' '43 43 fedora' '20260101 20260101 opensuse-tumbleweed' '20261130.0.633059 20261130.0.633059 arch'; do
+for spec in '12 bookworm debian' '43 43 fedora' '20260101 20260101 opensuse-tumbleweed' '20261130.0.633059 20261130.0.633059 arch' '3.24.4 3.24.4 alpine'; do
     reset
     read -r version codename os_id <<< "$spec"
     set_os "$version" "$codename" "$os_id"
@@ -289,6 +289,16 @@ contains stderr 'publishes no Arch Linux packages at all'
 contains stderr 'setup-source.sh'
 read_only
 pass 'Arch Linux has no binary packages in any distribution'
+# Alpine Linux has no official ROS 2 repository at all, so the binary installer must
+# point at the source setup script instead of a repository.
+reset
+set_os 3.24.4 3.24.4 alpine
+run 3 /bin/sh "$root/install.sh" --yes --distro lyrical
+contains stderr 'ERROR E_OS:'
+contains stderr 'publishes no Alpine Linux packages at all'
+contains stderr 'setup-source.sh'
+read_only
+pass 'Alpine Linux has no binary packages in any distribution'
 
 for command in dnf rpm; do
     reset
@@ -374,7 +384,7 @@ for spec in '20.04 focal ubuntu' '25.10 questing ubuntu' '24.04 jammy ubuntu' '1
 done
 # rosdep knows these distributions, but packages.ros.org publishes no archives
 # for them and rosdistro lists them as no release platform.
-for os_id in opensuse-leap gentoo nixos slackware alpine; do
+for os_id in opensuse-leap gentoo nixos slackware; do
     reset
     set_os 1 '' "$os_id"
     run 3 /bin/sh "$root/install.sh" --yes
