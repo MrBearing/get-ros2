@@ -5,7 +5,7 @@ set -euo pipefail
 # Ubuntu shorthand so existing callers keep working.
 os=${SOURCE_BUILD_OS:-ubuntu}
 os_version=${SOURCE_BUILD_OS_VERSION:-${UBUNTU_VERSION:-}}
-case "$os" in ubuntu|debian|fedora|opensuse) ;; *) echo 'SOURCE_BUILD_OS must be ubuntu, debian, fedora, or opensuse.' >&2; exit 2 ;; esac
+case "$os" in ubuntu|debian|fedora|opensuse|arch) ;; *) echo 'SOURCE_BUILD_OS must be ubuntu, debian, fedora, opensuse, or arch.' >&2; exit 2 ;; esac
 if [[ $os == ubuntu ]]; then
     case ${os_version:-} in 22.04|24.04|26.04) ;; *) echo 'UBUNTU_VERSION must be 22.04, 24.04, or 26.04.' >&2; exit 2 ;; esac
     case "$os_version:${SOURCE_BUILD_DISTRO:-}" in
@@ -30,7 +30,7 @@ elif [[ $os == fedora ]]; then
         43:|43:lyrical) distro=lyrical ;;
         *) echo 'Unsupported Fedora/source distribution combination.' >&2; exit 2 ;;
     esac
-else
+elif [[ $os == opensuse ]]; then
     # openSUSE has no ROS 2 repository package, so the image name differs from the OS shorthand.
     case ${os_version:-} in tumbleweed|16.1) ;; *) echo 'SOURCE_BUILD_OS_VERSION must be tumbleweed or 16.1 for openSUSE.' >&2; exit 2 ;; esac
     case "$os_version:${SOURCE_BUILD_DISTRO:-}" in
@@ -38,12 +38,21 @@ else
         16.1:|16.1:lyrical) distro=lyrical ;;
         *) echo 'Unsupported openSUSE/source distribution combination.' >&2; exit 2 ;;
     esac
+else
+    # Arch Linux publishes no ROS 2 packages at all, and its image is named after the distro.
+    case ${os_version:-} in arch) ;; *) echo 'SOURCE_BUILD_OS_VERSION must be arch for Arch Linux.' >&2; exit 2 ;; esac
+    case "$os_version:${SOURCE_BUILD_DISTRO:-}" in
+        arch:|arch:lyrical|arch:rolling) distro=${SOURCE_BUILD_DISTRO:-rolling} ;;
+        *) echo 'Unsupported Arch Linux/source distribution combination.' >&2; exit 2 ;;
+    esac
 fi
-# The container image to run: "$os:$os_version" everywhere except openSUSE, whose
-# published images are named after the distribution rather than the data/ id.
+# The container image to run: "$os:$os_version" everywhere except openSUSE and Arch Linux,
+# whose published images are named after the distribution rather than the data/ id.
 base_image=$os:$os_version
 if [[ $os == opensuse ]]; then
     if [[ $os_version == tumbleweed ]]; then base_image=opensuse/tumbleweed:latest; else base_image=opensuse/leap:16.1; fi
+elif [[ $os == arch ]]; then
+    base_image=archlinux/archlinux:latest
 fi
 profile=${SOURCE_BUILD_PROFILE:-auto}
 cache=${SOURCE_BUILD_CACHE_MODE:-off}

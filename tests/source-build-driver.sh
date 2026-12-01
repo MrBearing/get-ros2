@@ -176,10 +176,10 @@ run 2
 [[ ! -s $TEST_DOCKER_CALLS ]]
 grep -Fq 'SOURCE_BUILD_OS_VERSION must be 43 or 44 for Fedora' "$sandbox/stderr"
 pass 'unsupported Fedora release rejected before Docker'
-SOURCE_BUILD_OS=arch SOURCE_BUILD_OS_VERSION=44 SOURCE_BUILD_DISTRO=''
+SOURCE_BUILD_OS=gentoo SOURCE_BUILD_OS_VERSION=44 SOURCE_BUILD_DISTRO=''
 run 2
 [[ ! -s $TEST_DOCKER_CALLS ]]
-grep -Fq 'SOURCE_BUILD_OS must be ubuntu, debian, fedora, or opensuse' "$sandbox/stderr"
+grep -Fq 'SOURCE_BUILD_OS must be ubuntu, debian, fedora, opensuse, or arch' "$sandbox/stderr"
 pass 'unsupported OS family rejected before Docker'
 export SOURCE_BUILD_OS=opensuse SOURCE_BUILD_OS_VERSION=tumbleweed SOURCE_BUILD_DISTRO=''
 run 0
@@ -213,5 +213,28 @@ run 2
 [[ ! -s $TEST_DOCKER_CALLS ]]
 grep -Fq 'SOURCE_BUILD_OS_VERSION must be tumbleweed or 16.1 for openSUSE' "$sandbox/stderr"
 pass 'unsupported openSUSE release rejected before Docker'
+export SOURCE_BUILD_OS=arch SOURCE_BUILD_OS_VERSION=arch SOURCE_BUILD_DISTRO=''
+run 0
+grep -Fq 'archlinux/archlinux:latest bash' "$TEST_DOCKER_CALLS"
+grep -Fq 'SOURCE_BUILD_DISTRO=rolling' "$TEST_DOCKER_CALLS"
+[[ $(grep -c '^run ' "$TEST_DOCKER_CALLS") == 1 ]]
+pass 'Arch Linux defaults to the Rolling source build'
+SOURCE_BUILD_DISTRO=lyrical SOURCE_BUILD_CACHE_MODE=on SOURCE_BUILD_ACTION=prepare
+run 0
+grep -Fq 'SOURCE_BUILD_DISTRO=lyrical' "$TEST_DOCKER_CALLS"
+grep -Fq 'source-build-prepare:/home/builder/ros2_lyrical/exact.repos' "$TEST_DOCKER_CALLS"
+pass 'Arch Linux supports Lyrical and prepared snapshot collection'
+for combination in 'arch humble' 'arch jazzy' 'arch invalid'; do
+    SOURCE_BUILD_DISTRO=${combination#arch }
+    run 2
+    [[ ! -s $TEST_DOCKER_CALLS ]]
+    grep -Fq 'Unsupported Arch Linux/source distribution combination' "$sandbox/stderr"
+    pass "unsupported Arch Linux source selection rejected before Docker: $combination"
+done
+SOURCE_BUILD_OS_VERSION=rolling SOURCE_BUILD_DISTRO=''
+run 2
+[[ ! -s $TEST_DOCKER_CALLS ]]
+grep -Fq 'SOURCE_BUILD_OS_VERSION must be arch for Arch Linux' "$sandbox/stderr"
+pass 'unsupported Arch Linux release rejected before Docker'
 unset SOURCE_BUILD_OS SOURCE_BUILD_OS_VERSION
 printf 'Passed %s build orchestration cases\n' "$count"

@@ -1,0 +1,108 @@
+name: Check the Arch Linux target
+
+on:
+  workflow_call:
+    inputs:
+      arch:
+        required: true
+        type: string
+      source:
+        required: true
+        type: string
+
+      source_profile:
+        type: string
+        default: auto
+      source_package_workers:
+        type: string
+        default: ''
+      source_compiler_jobs:
+        type: string
+        default: ''
+
+      source_cache:
+        type: string
+        default: 'on'
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Shell and failure checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Validate the test configuration
+        env:
+          ARCH_RELEASE: ${{ inputs.arch }}
+          INSTALLER_SOURCE: ${{ inputs.source }}
+        run: |
+          case "$ARCH_RELEASE" in arch) ;; *) exit 1 ;; esac
+          case "$INSTALLER_SOURCE" in repository|published) ;; *) exit 1 ;; esac
+      - name: Generate the scripts from data/ and lib/
+        run: |
+          sh build.sh
+          python3 tools/generate_tables.py --check
+          bash tests/data-consistency.sh
+      - name: Check the installer inside the target OS
+        env:
+          ARCH_RELEASE: ${{ inputs.arch }}
+          INSTALLER_SOURCE: ${{ inputs.source }}
+        run: |
+          mkdir _ci
+          docker run --rm --init --dns 1.1.1.1 --dns 8.8.8.8 \
+            -v "$PWD:/workspace:ro" -v "$PWD/_ci:/artifacts" -w /workspace \
+            -e ARCH_RELEASE -e INSTALLER_SOURCE \
+            "archlinux/archlinux:latest" bash -euo pipefail -c '
+              pacman -Sy --noconfirm
+              pacman -S --needed --noconfirm shellcheck expect jq curl ca-certificates-mozilla \
+                diffutils findutils grep gawk tar gzip coreutils shadow util-linux sudo python time
+              if [[ "$INSTALLER_SOURCE" == published ]]; then
+                bash tests/fetch-installer.sh /tmp/setup-source-under-test.sh setup-source.sh
+              else
+                cp setup-source.sh /tmp/setup-source-under-test.sh
+              fi
+              shellcheck --shell=sh install.sh
+              shellcheck --shell=sh /tmp/setup-source-under-test.sh
+              shellcheck --shell=sh setup-source.sh
+              shellcheck --shell=sh build.sh
+              shellcheck --shell=bash tests/*.sh .github/scripts/*.sh
+              sh build.sh --check
+              bash tests/build-scripts.sh
+              bash tests/release-deploy.sh
+              bash tests/release-assets.sh
+              bash tests/verify-download.sh
+              bash tests/parallelism.sh
+              bash tests/source-build-driver.sh
+              bash tests/cache-keys.sh
+              bash tests/source-setup.sh
+              bash tests/environment.sh
+              bash tests/regression.sh
+              # tests/errors.sh and tests/run.sh exercise install.sh against the host OS,
+              # which Arch Linux rejects before any package-manager step.
+              bash tests/fetch.sh setup-source.sh setup-source.sh
+              cp /tmp/setup-source-under-test.sh /artifacts/setup-source.sh
+            '
+      - name: Preserve the exact tested source script
+        uses: actions/upload-artifact@v7
+        with:
+          name: setup-source-arch-${{ inputs.arch }}-${{ inputs.source }}
+          path: _ci/setup-source.sh
+          retention-days: 1
+          if-no-files-found: error
+
+  source-build:
+    if: inputs.source == 'repository'
+    needs: checks
+    uses: ./.github/workflows/check-source.yml
+    with:
+      arch: ${{ inputs.arch }}
+      source: repository
+      profile: ${{ inputs.source_profile }}
+      package_workers: ${{ inputs.source_package_workers }}
+      compiler_jobs: ${{ inputs.source_compiler_jobs }}
+      cache_mode: ${{ inputs.source_cache }}

@@ -15,6 +15,9 @@ on:
       opensuse:
         type: string
         default: ''
+      arch:
+        type: string
+        default: ''
       source:
         required: true
         type: string
@@ -41,7 +44,7 @@ permissions:
 
 jobs:
   build:
-    name: Source build (${{ inputs.distro || 'stable' }}, ${{ inputs.opensuse || inputs.fedora || inputs.debian || inputs.ubuntu }}, ${{ matrix.arch }})
+    name: Source build (${{ inputs.distro || 'stable' }}, ${{ inputs.arch || inputs.opensuse || inputs.fedora || inputs.debian || inputs.ubuntu }}, ${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ (inputs.profile == 'benchmark' || inputs.cache_mode == 'benchmark') && 240 || 120 }}
     strategy:
@@ -54,8 +57,8 @@ jobs:
             runner: ubuntu-24.04-arm
     env:
       SOURCE_BUILD_DISTRO: ${{ inputs.distro }}
-      SOURCE_BUILD_OS: ${{ inputs.opensuse != '' && 'opensuse' || (inputs.fedora != '' && 'fedora' || (inputs.debian != '' && 'debian' || 'ubuntu')) }}
-      SOURCE_BUILD_OS_VERSION: ${{ inputs.opensuse != '' && inputs.opensuse || (inputs.fedora != '' && inputs.fedora || (inputs.debian != '' && inputs.debian || inputs.ubuntu)) }}
+      SOURCE_BUILD_OS: ${{ inputs.arch != '' && 'arch' || (inputs.opensuse != '' && 'opensuse' || (inputs.fedora != '' && 'fedora' || (inputs.debian != '' && 'debian' || 'ubuntu'))) }}
+      SOURCE_BUILD_OS_VERSION: ${{ inputs.arch != '' && inputs.arch || (inputs.opensuse != '' && inputs.opensuse || (inputs.fedora != '' && inputs.fedora || (inputs.debian != '' && inputs.debian || inputs.ubuntu))) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -67,17 +70,19 @@ jobs:
           DEBIAN_CODENAME: ${{ inputs.debian }}
           FEDORA_VERSION: ${{ inputs.fedora }}
           OPENSUSE_RELEASE: ${{ inputs.opensuse }}
+          ARCH_RELEASE: ${{ inputs.arch }}
         run: |
-          case "$UBUNTU_VERSION:$DEBIAN_CODENAME:$FEDORA_VERSION:$OPENSUSE_RELEASE" in
-            22.04:::) ;;
-            24.04:::) ;;
-            26.04:::) ;;
-            :bookworm::) ;;
-            :trixie::) ;;
-            ::43:) ;;
-            ::44:) ;;
-            :::tumbleweed) ;;
-            :::16.1) ;;
+          case "$UBUNTU_VERSION:$DEBIAN_CODENAME:$FEDORA_VERSION:$OPENSUSE_RELEASE:$ARCH_RELEASE" in
+            22.04::::) ;;
+            24.04::::) ;;
+            26.04::::) ;;
+            :bookworm::::) ;;
+            :trixie::::) ;;
+            ::43:::) ;;
+            ::44:::) ;;
+            :::tumbleweed:) ;;
+            :::16.1:) ;;
+            ::::arch) ;;
             *) exit 1 ;;
           esac
           mkdir -p _ci/source-input
@@ -149,17 +154,19 @@ jobs:
           DEBIAN_CODENAME: ${{ inputs.debian }}
           FEDORA_VERSION: ${{ inputs.fedora }}
           OPENSUSE_RELEASE: ${{ inputs.opensuse }}
+          ARCH_RELEASE: ${{ inputs.arch }}
         run: |
-          case "$UBUNTU_VERSION:$DEBIAN_CODENAME:$FEDORA_VERSION:$OPENSUSE_RELEASE" in
-            22.04:::) distro=humble ;;
-            24.04:::) distro=jazzy ;;
-            26.04:::) distro=lyrical ;;
-            :bookworm::) distro=jazzy ;;
-            :trixie::) distro=rolling ;;
-            ::43:) distro=lyrical ;;
-            ::44:) distro=rolling ;;
-            :::tumbleweed) distro=rolling ;;
-            :::16.1) distro=lyrical ;;
+          case "$UBUNTU_VERSION:$DEBIAN_CODENAME:$FEDORA_VERSION:$OPENSUSE_RELEASE:$ARCH_RELEASE" in
+            22.04::::) distro=humble ;;
+            24.04::::) distro=jazzy ;;
+            26.04::::) distro=lyrical ;;
+            :bookworm::::) distro=jazzy ;;
+            :trixie::::) distro=rolling ;;
+            ::43:::) distro=lyrical ;;
+            ::44:::) distro=rolling ;;
+            :::tumbleweed:) distro=rolling ;;
+            :::16.1:) distro=lyrical ;;
+            ::::arch) distro=rolling ;;
             *) exit 1 ;;
           esac
           distro=${SOURCE_BUILD_DISTRO:-$distro}

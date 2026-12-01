@@ -124,6 +124,9 @@ def workflow_stem(row):
         release = row["release"]
         suffix = "tumbleweed" if release == "tumbleweed" else f"leap-{slug(row)}"
         return f"opensuse-{suffix}"
+    if row["id"] == "arch":
+        # Arch Linux is rolling-only, so its workflows carry no release suffix.
+        return "arch"
     return f"rhel-{row['release']}"
 
 
@@ -218,6 +221,7 @@ write("ci-lists.tsv", [
     f"debian\t{release_list([r for r in source if r['id'] == 'debian'], 'codename')}",
     f"fedora\t{release_list([r for r in source if r['id'] == 'fedora'], 'release')}",
     f"opensuse\t{release_list([r for r in source if r['id'] == 'opensuse'], 'release')}",
+    f"arch\t{release_list([r for r in source if r['id'] == 'arch'], 'release')}",
     f"rhel\t{release_list([r for r in binary if r['id'] == 'rhel'], 'release')}",
 ])
 
@@ -228,7 +232,7 @@ for row in platforms:
     if not supported(row) or row["id"] == "rhel":
         continue
     stem = workflow_stem(row)
-    key = {"ubuntu": "ubuntu", "debian": "debian", "fedora": "fedora", "opensuse": "opensuse"}[row["id"]]
+    key = {"ubuntu": "ubuntu", "debian": "debian", "fedora": "fedora", "opensuse": "opensuse", "arch": "arch"}[row["id"]]
     value = row["codename"] if row["id"] == "debian" else row["release"]
     wrappers.append(f"ci-{stem}.yml\t{key}\t{value}")
     if row["mode"] in ("install", "both"):
@@ -356,6 +360,7 @@ while IFS=$'\t' read -r id expected; do
         debian) var=DEBIAN_CODENAME ;;
         fedora) var=FEDORA_VERSION ;;
         opensuse) var=OPENSUSE_RELEASE ;;
+        arch) var=ARCH_RELEASE ;;
         rhel) var=RHEL_VERSION ;;
     esac
     actual=$(grep -o "case \"\$$var\" in [^)]*)" "$root/.github/workflows/check-$id.yml" |
@@ -412,7 +417,7 @@ for file in "$root"/.github/workflows/published-source-*.yml; do
     name=$(basename "$file")
     os_id=""
     os_value=""
-    for candidate in ubuntu debian fedora opensuse; do
+    for candidate in ubuntu debian fedora opensuse arch; do
         line=$(grep -E "^[[:space:]]+$candidate:" "$file" | head -1 || true)
         [ -n "$line" ] || continue
         os_id=$candidate
@@ -432,7 +437,7 @@ done
 [ "$pair_count" -gt 0 ] || fail 'no published source-build workflows found'
 while IFS='|' read -r id release distro; do
     [ "$distro" = "rolling" ] && continue
-    matches=$(grep -lE "^[[:space:]]+(ubuntu|debian|fedora|opensuse): '$release'$" \
+    matches=$(grep -lE "^[[:space:]]+(ubuntu|debian|fedora|opensuse|arch): '$release'$" \
         "$root"/.github/workflows/published-source-*.yml 2>/dev/null || true)
     [ -n "$matches" ] || fail "no published source-build workflow covers $id $release ($distro)"
 done < "$work/source-pairs.tsv"
@@ -504,11 +509,11 @@ pass "README option tables match data/distros.toml and data/profiles.toml"
 
 # 13. Source-only platforms are documented as source-only, and the rolling
 # targets in the generated table are the releases data/ marks rolling.
-for id in debian fedora opensuse; do
+for id in debian fedora opensuse arch; do
     grep -qF -- "Source build only" "$readme" || fail "README must mark $id as source build only"
 done
-grep -qF -- "Fedora, Debian, and openSUSE are not supported for binary installation" "$html" ||
-    fail "index.html must state that Fedora, Debian, and openSUSE are source-only"
+grep -qF -- "Fedora, Debian, openSUSE, and Arch Linux are not supported for binary installation" "$html" ||
+    fail "index.html must state that Fedora, Debian, openSUSE, and Arch Linux are source-only"
 grep -qF -- "is supported for [source builds](#build-ros-2-from-source)" "$readme" ||
     fail "README must point Fedora at source builds"
 sed -n '/^platform_rolling_target() {/,/^}/p' "$root/lib/generated/platform-table.sh" |

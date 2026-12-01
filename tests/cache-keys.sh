@@ -51,6 +51,15 @@ status=0
 SOURCE_BUILD_OS=opensuse SOURCE_BUILD_OS_VERSION=15.6 run || status=$?
 [[ $status == 2 && ! -s $GITHUB_OUTPUT ]]; pass 'unsupported openSUSE release rejected'
 unset SOURCE_BUILD_OS SOURCE_BUILD_OS_VERSION
+SOURCE_BUILD_OS=arch SOURCE_BUILD_OS_VERSION=arch run
+arch_prefix=$(sed -n 's/^prefix=//p' "$GITHUB_OUTPUT")
+[[ $arch_prefix == "compiler-v1-arch-arch-amd64-$namespace-" ]]; pass 'Arch Linux scopes the compiler cache'
+[[ $arch_prefix != "$prefix" && $arch_prefix != "$debian_prefix" && $arch_prefix != "$fedora_prefix" && $arch_prefix != "$opensuse_prefix" ]]; pass 'Arch Linux caches never share entries with other families'
+[[ $(sed -n 's/^download_prefix=//p' "$GITHUB_OUTPUT") == "cargo-downloads-v1-arch-arch-amd64-" ]]; pass 'Arch Linux download cache is family-scoped'
+status=0
+SOURCE_BUILD_OS=arch SOURCE_BUILD_OS_VERSION=tumbleweed run || status=$?
+[[ $status == 2 && ! -s $GITHUB_OUTPUT ]]; pass 'unsupported Arch Linux release rejected'
+unset SOURCE_BUILD_OS SOURCE_BUILD_OS_VERSION
 source_new=$(printf newsource | sha256sum); source_new=${source_new%% *}
 printf 'namespace=%s\nsource=%s\n' "$namespace" "$source_new" > "$sandbox/context"
 run; [[ $(sed -n 's/^prefix=//p' "$GITHUB_OUTPUT") == "$prefix" && $(sed -n 's/^key=//p' "$GITHUB_OUTPUT") != "$key" ]]; pass 'new sources permit compatible C++ restores'
