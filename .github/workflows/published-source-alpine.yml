@@ -33,12 +33,12 @@ concurrency:
 
 jobs:
   check:
-    uses: ./.github/workflows/check-source.yml
+    uses: ./.github/workflows/check-alpine.yml
     with:
       alpine: '3.24'
       source: published
       distro: lyrical
-      profile: ${{ inputs.source_profile || 'auto' }}
-      package_workers: ${{ inputs.source_package_workers || '' }}
-      compiler_jobs: ${{ inputs.source_compiler_jobs || '' }}
-      cache_mode: ${{ github.event_name == 'schedule' && 'off' || inputs.source_cache || 'on' }}
+      source_profile: ${{ inputs.source_profile || 'auto' }}
+      source_package_workers: ${{ inputs.source_package_workers || '' }}
+      source_compiler_jobs: ${{ inputs.source_compiler_jobs || '' }}
+      source_cache: ${{ github.event_name == 'schedule' && 'off' || inputs.source_cache || 'on' }}
