@@ -13,6 +13,19 @@ prepare_source_environment() {
         zypper_install 'Install prerequisite packages' \
             gawk glibc-locale ca-certificates curl cmake git make patch wget gcc gcc-c++ \
             python3 python3-devel python3-pip
+    elif [ "$OS_IS_ARCH" = 1 ]; then
+        pacman_refresh 'Update the OS package indexes'
+        # Arch's base image has no compiler, Python, or make, and its locale file
+        # ships every entry commented out like Debian's. glibc-locales provides the
+        # UTF-8 locale the next steps export, and python-pip supplies the ROS 2
+        # developer tools the distribution does not package. There is no ROS 2
+        # repository to add.
+        pacman_install 'Install prerequisite packages' \
+            ca-certificates curl cmake git make patch wget gcc python python-pip glibc-locales
+        # Arch's locale-gen reads /etc/locale.gen only and ignores command-line locales.
+        run_root 'Enable the UTF-8 locale in the locale list' sh -c \
+            'grep -q "^en_US.UTF-8 " /etc/locale.gen || printf "en_US.UTF-8 UTF-8\n" >> /etc/locale.gen'
+        run_root 'Generate the UTF-8 locale' locale-gen
     elif [ "$OS_IS_FEDORA" = 1 ]; then
         dnf_makecache 'Update the OS package indexes'
         # Fedora has no locale-gen; the language pack ships the UTF-8 locales.
@@ -51,14 +64,17 @@ prepare_source_environment() {
     if [ "$OS_IS_OPENSUSE" = 1 ]; then
         say 'openSUSE is an experimental source-only target: the official ROS 2 repository publishes no openSUSE packages, so every ROS 2 dependency is built from source.'
     fi
-    if [ "$DISTRO" = humble ] && [ "$OS_IS_FEDORA" != 1 ] && [ "$OS_IS_OPENSUSE" != 1 ]; then
+    if [ "$OS_IS_ARCH" = 1 ]; then
+        say 'Arch Linux is an experimental source-only target: the official ROS 2 repository publishes no Arch Linux packages, so every ROS 2 dependency is built from source.'
+    fi
+    if [ "$DISTRO" = humble ] && [ "$OS_IS_FEDORA" != 1 ] && [ "$OS_IS_OPENSUSE" != 1 ] && [ "$OS_IS_ARCH" != 1 ]; then
         apt_install 'Upgrade systemd and udev packages on Ubuntu 22.04' \
             --only-upgrade systemd systemd-sysv udev libudev1 libsystemd0
     fi
     # Follow each distribution's official source-build prerequisites.
-    if [ "$OS_IS_OPENSUSE" = 1 ]; then
-        # openSUSE publishes no ros-dev-tools, no python3-pytest-* packages, and no
-        # ROS 2 developer tools, so pip supplies them. The names are the PyPI ones.
+    if [ "$OS_IS_OPENSUSE" = 1 ] || [ "$OS_IS_ARCH" = 1 ]; then
+        # Neither openSUSE nor Arch publishes ros-dev-tools, python3-pytest-* packages,
+        # or the ROS 2 developer tools, so pip supplies them. The names are the PyPI ones.
         set -- rosdep vcstool colcon-core colcon-common-extensions colcon-ros
     elif [ "$OS_IS_FEDORA" = 1 ]; then
         set -- cmake git python3-pip python3-pytest-cov ros-dev-tools
@@ -82,9 +98,10 @@ prepare_source_environment() {
                 set -- "$@" python3-flake8-blind-except python3-flake8-class-newline python3-flake8-deprecated
             fi ;;
     esac
-    if [ "$OS_IS_OPENSUSE" = 1 ]; then
-        # openSUSE publishes none of the python3-* development packages, so pip supplies
-        # the same tools under their PyPI names: python3-pytest-mock is pytest-mock.
+    if [ "$OS_IS_OPENSUSE" = 1 ] || [ "$OS_IS_ARCH" = 1 ]; then
+        # Neither openSUSE nor Arch publishes the python3-* development packages, so pip
+        # supplies the same tools under their PyPI names: python3-pytest-mock is
+        # pytest-mock.
         PY_TOOLS=''
         for PY_NAME in "$@"; do
             PY_TOOLS="$PY_TOOLS${PY_TOOLS:+ }${PY_NAME#python3-}"

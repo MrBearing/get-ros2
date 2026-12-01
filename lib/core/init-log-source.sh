@@ -10,6 +10,8 @@ init_log() {
         REPAIR_HINT='sudo dnf -y distro-sync'
     elif [ "${OS_IS_OPENSUSE:-0}" = 1 ]; then
         REPAIR_HINT='sudo zypper --non-interactive verify'
+    elif [ "${OS_IS_ARCH:-0}" = 1 ]; then
+        REPAIR_HINT='sudo pacman -Syu'
     else
         REPAIR_HINT='sudo dpkg --configure -a'
     fi

@@ -18,10 +18,19 @@ detect_platform() {
         debian) detect_debian_source ;;
         fedora) detect_fedora_source ;;
         opensuse-tumbleweed|opensuse-leap) detect_opensuse_source ;;
+        arch) detect_arch_source ;;
         *)
-            die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. This installer supports Ubuntu LTS, Debian, Fedora, and openSUSE for source builds, and does not support RHEL-based distributions, Linux Mint, or other derivatives. Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3 ;;
+            die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. This installer supports Ubuntu LTS, Debian, Fedora, openSUSE, and Arch Linux for source builds, and does not support RHEL-based distributions, Linux Mint, or other derivatives. Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3 ;;
     esac
-    if [ "$OS_IS_FEDORA" = 1 ] || [ "$OS_IS_OPENSUSE" = 1 ]; then
+    if [ "$OS_IS_ARCH" = 1 ]; then
+        # Arch has neither dpkg nor rpm, and its os-release has no codename to query.
+        command -v pacman >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'pacman was not found. Run this installer in a standard Arch Linux environment.' 3
+        ARCH=$(uname -m) || die E_DETECTION 'Unable to detect the package architecture.' 3
+        case "$ARCH" in
+            x86_64|aarch64) ;;
+            *) die E_ARCH "Unsupported CPU architecture: $ARCH. A 64-bit Arch Linux installation (x86_64 or aarch64) is required." 3 ;;
+        esac
+    elif [ "$OS_IS_FEDORA" = 1 ] || [ "$OS_IS_OPENSUSE" = 1 ]; then
         # Neither Fedora nor openSUSE has dpkg, and neither os-release has a codename to query.
         RPM_DISTRO=Fedora
         [ "$OS_IS_OPENSUSE" = 1 ] && RPM_DISTRO=openSUSE

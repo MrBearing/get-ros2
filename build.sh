@@ -93,6 +93,7 @@ bootstrap/detect-ubuntu-source.sh
 bootstrap/detect-debian-source.sh
 bootstrap/detect-fedora-source.sh
 bootstrap/detect-opensuse-source.sh
+bootstrap/detect-arch-source.sh
 bootstrap/confirm-source.sh
 core/privileges.sh
 core/cleanup-source.sh
@@ -103,6 +104,7 @@ core/run.sh
 core/apt.sh
 core/dnf.sh
 core/zypper.sh
+core/pacman.sh
 bootstrap/setup-repository-source.sh
 bootstrap/setup-repository-fedora.sh
 bootstrap/select-user.sh

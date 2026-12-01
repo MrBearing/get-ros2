@@ -4,14 +4,15 @@
 # Edit this file, then run: sh build.sh
 #
 # Required keys:
-#   id            ubuntu | rhel | debian | fedora | opensuse
+#   id            ubuntu | rhel | debian | fedora | opensuse | arch
 #   release       the value the installer matches, as a string ("22.04", "9")
 #   match         release   -> compare against $VERSION_ID
 #                 codename  -> compare against $VERSION_CODENAME (Debian)
 #                 id        -> the release is a fixed token the installer derives
 #                              from the id, not from $VERSION_ID (openSUSE
-#                              Tumbleweed reports a snapshot date there)
-#   pkg_mgr       apt | dnf | zypper
+#                              Tumbleweed reports a snapshot date there, and Arch
+#                              Linux reports a build date)
+#   pkg_mgr       apt | dnf | zypper | pacman
 #   mode          install   -> binary packages only
 #                 source    -> source-build setup only
 #                 both      -> both scripts accept this release
@@ -30,7 +31,8 @@
 #   bootstrap_key entry of data/bootstrap.toml used to verify the repository
 #                 package (required when status = supported, except for a
 #                 pkg_mgr whose distribution has no official ROS 2 repository
-#                 package at all: openSUSE, which is source-only everywhere)
+#                 package at all: openSUSE and Arch Linux, which are
+#                 source-only everywhere)
 #   message       the E_OS message shown to the user
 #                 (required when status = eol)
 #
@@ -253,3 +255,19 @@ mode = "source"
 label = "openSUSE Leap 15.6"
 status = "eol"
 message = "openSUSE Leap 15.x has no supported ROS 2 source-build target. Use openSUSE Leap 16.1 for ROS 2 Lyrical, or openSUSE Tumbleweed for Rolling and Lyrical. Official instructions: https://docs.ros.org/en/rolling/Installation/Alternatives/Ubuntu-Development-Setup.html"
+
+# Arch Linux is a rolling distribution with no official ROS 2 repository, so the
+# target is source-only and experimental like openSUSE. Its image reports a build
+# date in VERSION_ID, so it is matched by its id. rosdep supports pacman, and the
+# development tools Arch does not publish under the names the source build expects
+# come from PyPI. That is why this row carries no bootstrap_key.
+[[platform]]
+id = "arch"
+release = "arch"
+match = "id"
+pkg_mgr = "pacman"
+mode = "source"
+distro = "lyrical"
+rolling = true
+label = "Arch Linux (experimental)"
+status = "supported"
