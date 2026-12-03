@@ -63,6 +63,12 @@ export TEST_CALLS="$sandbox/calls" TEST_ERROR
 test_path="$sandbox/bin:$PATH"
 # shellcheck source=/dev/null
 source /etc/os-release
+# This suite drives install.sh far enough to reach a package-manager step, so it
+# runs only where install.sh installs binaries: Ubuntu and the RHEL family.
+# Debian and Fedora are source-build-only targets, so install.sh stops them at
+# the OS gate before any apt/dnf call; running the fixtures there would fail on
+# an E_OS the fixtures do not model. The published-source workflow covers those
+# distributions against setup-source.sh instead.
 case "$ID" in
     ubuntu)
         case "$VERSION_ID" in
@@ -75,17 +81,10 @@ case "$ID" in
         [[ -n $step ]] || { echo 'No apt_update step found in the installer under test' >&2; exit 1; }
         tool_call='APT::Update::Error-Mode=any'
         ;;
-    debian)
-        case "$VERSION_CODENAME" in
-            bookworm) distro=jazzy ;;
-            trixie) distro=lyrical ;;
-            *) echo "Run this suite on Debian 12 (bookworm) or Debian 13 (trixie)" >&2; exit 1 ;;
-        esac
-        step=$(sed -n "s/^ *apt_update '\([^']*\)'.*/\1/p" "$installer" | sed -n 1p)
-        [[ -n $step ]] || { echo 'No apt_update step found in the installer under test' >&2; exit 1; }
-        tool_call='APT::Update::Error-Mode=any'
-        ;;
-    rhel|rocky|almalinux|centos|fedora)
+    debian | fedora)
+        printf 'ok - installer failure cases (skipped: %s is a source-build-only target)\n' "$ID"
+        exit 0 ;;
+    rhel | rocky | almalinux | centos)
         case "$VERSION_ID" in
             8*) distro=humble ;;
             9*) distro=jazzy ;;
