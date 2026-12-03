@@ -43,6 +43,16 @@ curl --fail --silent --show-error --location --retry 3 --retry-all-errors \
     "https://api.github.com/repos/ros-infrastructure/ros-apt-source/releases/tags/$version" \
     > "$work/release.json" || fail "unable to fetch the ros-apt-source release $version"
 
+# A newer upstream release usually means new distribution codenames became
+# available, which is a precondition for supporting a rotated target. Report it
+# as a note (not a failure): the pinned version still verifies, so nothing is
+# broken, but the maintainers should consider bumping BOOTSTRAP_VERSION.
+curl --fail --silent --show-error --location --retry 3 --retry-all-errors \
+    --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 120 \
+    -H 'Accept: application/vnd.github+json' \
+    "https://api.github.com/repos/ros-infrastructure/ros-apt-source/releases/latest" \
+    > "$work/latest.json" || fail 'unable to fetch the latest ros-apt-source release'
+
 # Each bootstrap key maps to the asset its download URL selects (the URL is
 # assembled from the codename in lib/pkgmgr/{apt,dnf}/repository-*.sh, and the
 # dnf install path uses the .el package while the Fedora source path uses .fc).
@@ -81,11 +91,28 @@ for key in sorted(assets.keys() & packages.keys()):
         print(f"DRIFT {key} {name} pinned={packages[key]} upstream={digest}")
     else:
         print(f"OK {key}")
+
+# A newer upstream release is worth a note, not a failure: the pinned version
+# still verifies, but new codename assets there are a precondition for the next
+# target rotation, and bumping BOOTSTRAP_VERSION is a data/bootstrap.toml edit.
+latest = json.loads((work / "latest.json").read_text())["tag_name"]
+
+
+def semver(text):
+    return tuple(int(part) for part in text.split("."))
+
+
+if semver(latest) > semver(version):
+    print(f"NOTE upstream released {latest} while this repository pins {version}")
+else:
+    print(f"CURRENT {version}")
 PY
 
 while read -r status rest; do
     case "$status" in
         OK) pass "bootstrap checksum for $rest matches the upstream release digest" ;;
+        CURRENT) pass "pinned BOOTSTRAP_VERSION $rest is the upstream latest" ;;
+        NOTE) printf '# note: ros-apt-source %s\n' "$rest" ;;
         UNMAPPED) fail "data/bootstrap.toml defines $rest with no asset mapping in this suite" ;;
         MISSING) fail "data/bootstrap.toml lacks the expected bootstrap key $rest" ;;
         ABSENT) fail "upstream release $version has no asset for $rest" ;;
