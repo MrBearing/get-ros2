@@ -1,0 +1,25 @@
+name: Check rosdistro target platforms
+
+# The OS releases a ROS 2 distribution targets are decided upstream in rosdistro's
+# release_platforms. A rotation (a new Fedora, Ubuntu, Debian, or RHEL release)
+# would otherwise silently leave this repository behind. This scheduled check
+# fetches the upstream block and fails when data/platforms.toml no longer agrees,
+# turning a silent gap into a red check with the offending release named.
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Compare data/platforms.toml with rosdistro release_platforms
+        run: bash tests/rosdistro-targets.sh
