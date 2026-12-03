@@ -1,0 +1,26 @@
+name: Check bootstrap checksums
+
+# data/bootstrap.toml pins the SHA-256 of the ros2-apt-source / ros2-release
+# packages both installers download and verify. The hashes were copied by hand,
+# so a re-tagged upstream asset or a transcription slip would only surface as
+# E_SIGNATURE on a user's machine. This scheduled check compares every pinned
+# hash against the sha256 digest GitHub publishes for the release asset, and
+# names the bootstrap key that drifted.
+on:
+  schedule:
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Compare data/bootstrap.toml with upstream release digests
+        run: bash tests/bootstrap-checksums.sh

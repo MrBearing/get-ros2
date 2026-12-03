@@ -387,7 +387,8 @@ sh build.sh --check    # fail if a generated script drifted from its fragments (
 python3 tools/generate_tables.py --check   # fail if a generated table is stale for data/
 bash tests/build-scripts.sh
 bash tests/data-consistency.sh
-bash tests/rosdistro-targets.sh   # needs curl + network (skips without them)
+bash tests/rosdistro-targets.sh      # needs curl + network (skips without them)
+bash tests/bootstrap-checksums.sh    # needs curl + network (skips without them)
 ```
 
 Edit fragments under `lib/` or tables under `data/`, then run `sh build.sh`; the generated
@@ -403,6 +404,10 @@ Which OS releases each ROS 2 distribution targets is decided upstream, in rosdis
 `release_platforms`. `tests/rosdistro-targets.sh` fetches that block and fails when
 `data/platforms.toml` no longer agrees, so a target rotation surfaces as a red check naming
 the release instead of a silent gap. It runs weekly on the runner host.
+`tests/bootstrap-checksums.sh` similarly compares the SHA-256 hashes pinned in
+`data/bootstrap.toml` against the digests GitHub publishes for the upstream
+`ros-apt-source` release assets, so a re-tagged package or a transcription slip fails a
+weekly check instead of breaking installs with a signature error.
 
 The RHEL family checks are matrix-driven: `.github/scripts/rhel-matrix.sh` reads
 `data/platforms.toml` and prints the JSON matrix that `ci-rhel.yml` and `published-rhel.yml`

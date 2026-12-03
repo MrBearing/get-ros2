@@ -2,7 +2,8 @@
 # ros-infrastructure/ros-apt-source (ros2-apt-source / ros2-release).
 #
 # Each [[package]] entry is keyed by the bootstrap_key column of
-# data/platforms.toml. Verify a new value with: bash tests/verify-download.sh
+# data/platforms.toml. Verify these values against the upstream release
+# digests with: bash tests/bootstrap-checksums.sh
 # Edit this file, then run: sh build.sh
 #
 # Required keys:
