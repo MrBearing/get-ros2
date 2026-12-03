@@ -387,6 +387,7 @@ sh build.sh --check    # fail if a generated script drifted from its fragments (
 python3 tools/generate_tables.py --check   # fail if a generated table is stale for data/
 bash tests/build-scripts.sh
 bash tests/data-consistency.sh
+bash tests/rosdistro-targets.sh   # needs curl + network (skips without them)
 ```
 
 Edit fragments under `lib/` or tables under `data/`, then run `sh build.sh`; the generated
@@ -397,6 +398,11 @@ runs on the runner host too, and compares `data/` against the support tables in 
 and `index.html`, the `usage()` text of both scripts, and the inputs the CI workflows accept,
 so a new release cannot leave a document or a workflow behind. It skips itself where python3
 3.11+ is unavailable, which is every target OS container.
+
+Which OS releases each ROS 2 distribution targets is decided upstream, in rosdistro's
+`release_platforms`. `tests/rosdistro-targets.sh` fetches that block and fails when
+`data/platforms.toml` no longer agrees, so a target rotation surfaces as a red check naming
+the release instead of a silent gap. It runs weekly on the runner host.
 
 The RHEL family checks are matrix-driven: `.github/scripts/rhel-matrix.sh` reads
 `data/platforms.toml` and prints the JSON matrix that `ci-rhel.yml` and `published-rhel.yml`
