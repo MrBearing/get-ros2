@@ -373,7 +373,7 @@ contains stdout 'Provided AS IS, WITHOUT WARRANTY OF ANY KIND.'
 [[ ! -s "$root/calls" ]]
 pass help
 
-for spec in '20.04 focal ubuntu' '25.10 questing ubuntu' '24.04 jammy ubuntu' '12 bookworm debian' '22 noble linuxmint'; do
+for spec in '20.04 focal ubuntu' '25.10 questing ubuntu' '24.04 jammy ubuntu' '12 bookworm debian'; do
     reset
     read -r version codename os_id <<< "$spec"
     set_os "$version" "$codename" "$os_id"
@@ -381,6 +381,19 @@ for spec in '20.04 focal ubuntu' '25.10 questing ubuntu' '24.04 jammy ubuntu' '1
     contains stderr 'ERROR E_OS:'
     read_only
     pass "unsupported OS: $spec"
+done
+# Ubuntu derivatives are detected by rospkg as their own OS name, have no
+# rosdep installer, and are not ROS 2 release platforms. They must be pointed
+# at native Ubuntu, never at setup-source.sh (which rejects them too).
+for derivative in linuxmint pop zorin elementary; do
+    reset
+    printf 'ID=%s\nID_LIKE="ubuntu debian"\nVERSION_ID=1\n' "$derivative" > "$root/os-release"
+    run 3 /bin/sh "$root/install.sh" --yes
+    contains stderr 'ERROR E_OS:'
+    contains stderr 'Ubuntu derivatives are not official ROS 2 target platforms'
+    absent stderr 'run setup-source.sh'
+    read_only
+    pass "Ubuntu derivative rejected: $derivative"
 done
 # rosdep knows these distributions, but packages.ros.org publishes no archives
 # for them and rosdistro lists them as no release platform.

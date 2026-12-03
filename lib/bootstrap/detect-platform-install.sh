@@ -29,6 +29,13 @@ detect_platform() {
     case " $ID $ID_LIKE " in
         *' rhel '*|*' centos '*) detect_rhel; return 0 ;;
     esac
+    # Ubuntu derivatives are not ROS 2 release platforms: rospkg detects them as
+    # their own OS name (mint, pop, ...) and rosdep has no installer registered
+    # for it, so neither this script nor setup-source.sh can support them.
+    case " $ID $ID_LIKE " in
+        *' linuxmint '*|*' LinuxMint '*|*' pop '*|*' pop-os '*|*' zorin '*|*' elementary '*|*' tuxedo '*)
+            die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. Ubuntu derivatives are not official ROS 2 target platforms, and their repositories are not reused here. Install ROS 2 on native Ubuntu 22.04, 24.04, or 26.04 instead, for example in a container: docker run -it ubuntu:24.04. Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3 ;;
+    esac
     die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. This installer supports Ubuntu LTS and the RHEL 8, 9, and 10 family (including Rocky Linux, AlmaLinux, and CentOS Stream). Debian, Fedora, openSUSE, Arch Linux, and Alpine Linux are source build targets: run setup-source.sh. Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3
 }
 
