@@ -1,0 +1,27 @@
+name: Check Alpine rosdep coverage
+
+# The Alpine source-build job is parked in check-alpine.yml because rosdep has
+# no alpine entry for eleven demo dependency closure keys, even though apk ships
+# equivalents for most of them. Closing that gap means upstream pull requests on
+# ros/rosdistro adding alpine entries, and once every key resolves the parked
+# job must come back. This scheduled check reads both rosdep databases, prints
+# the still-missing keys as a progress note for those pull requests, and fails
+# with the restore instruction when the last entry lands.
+on:
+  schedule:
+    - cron: '7 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Read rosdep alpine coverage for the demo closure keys
+        run: bash tests/alpine-rosdep-keys.sh

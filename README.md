@@ -390,6 +390,7 @@ bash tests/data-consistency.sh
 bash tests/rosdistro-targets.sh      # needs curl + network (skips without them)
 bash tests/bootstrap-checksums.sh    # needs curl + network (skips without them)
 bash tests/repo-liveness.sh          # needs curl + network (skips without them)
+bash tests/alpine-rosdep-keys.sh     # needs curl + network (skips without them)
 ```
 
 Edit fragments under `lib/` or tables under `data/`, then run `sh build.sh`; the generated
@@ -414,6 +415,9 @@ weekly check instead of breaking installs with a signature error.
 `ros-<distro>-*` packages, and the `rolling = false` exception for RHEL 10 is re-verified
 against reality, failing with the exact flip instruction once upstream seeds
 `ros-rolling-*` there.
+`tests/alpine-rosdep-keys.sh` tracks why the Alpine source-build job is parked: it reads the
+rosdep databases and reports which demo dependency closure keys still lack an `alpine:`
+entry, failing with the instruction to restore the job once the last entry lands upstream.
 
 The RHEL family checks are matrix-driven: `.github/scripts/rhel-matrix.sh` reads
 `data/platforms.toml` and prints the JSON matrix that `ci-rhel.yml` and `published-rhel.yml`

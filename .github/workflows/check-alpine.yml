@@ -78,5 +78,5 @@ jobs:
   # python3-typing-extensions, python3-types-pyyaml, clang, liblttng-ust-dev,
   # pybind11-dev, acl, benchmark, and nlohmann-json-dev, all of which the demo
   # dependency closure requires. rosdep install therefore stops before compilation.
-  # Enable the job when the upstream rosdistro coverage lands; the driver, cache keys,
-  # and container image are already wired for alpine:3.24.
+  # tests/alpine-rosdep-keys.sh tracks those keys weekly and fails once all resolve;
+  # the driver, cache keys, and container image are already wired for alpine:3.24.
