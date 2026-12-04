@@ -98,6 +98,7 @@ bootstrap/detect-fedora-source.sh
 bootstrap/detect-opensuse-source.sh
 bootstrap/detect-arch-source.sh
 bootstrap/detect-alpine-source.sh
+bootstrap/detect-freebsd-source.sh
 bootstrap/confirm-source.sh
 core/privileges.sh
 core/cleanup-source.sh
@@ -110,6 +111,7 @@ pkgmgr/dnf/dnf.sh
 pkgmgr/zypper/zypper.sh
 pkgmgr/pacman/pacman.sh
 pkgmgr/apk/apk.sh
+pkgmgr/pkg/pkg.sh
 pkgmgr/apt/repository-source.sh
 pkgmgr/dnf/repository-source.sh
 bootstrap/select-user.sh

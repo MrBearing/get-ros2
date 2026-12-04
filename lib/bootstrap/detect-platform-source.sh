@@ -1,7 +1,7 @@
 detect_platform() {
     KERNEL=$(uname -s) || die E_DETECTION 'Unable to detect the operating system.' 3
     case "$KERNEL" in
-        Linux) ;;
+        Linux|FreeBSD) ;;
         Darwin)
             die E_OS 'Automatic installation on macOS is not supported. Follow the official source build instructions: https://docs.ros.org/en/rolling/Installation/Alternatives/macOS-Development-Setup.html' 3 ;;
         MINGW*|MSYS*|CYGWIN*|Windows*)
@@ -20,6 +20,7 @@ detect_platform() {
         opensuse-tumbleweed|opensuse-leap) detect_opensuse_source ;;
         arch) detect_arch_source ;;
         alpine) detect_alpine_source ;;
+        freebsd) detect_freebsd_source ;;
         *)
             die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. This installer supports Ubuntu LTS, Debian, Fedora, openSUSE, Arch Linux, and Alpine Linux for source builds, and does not support RHEL-based distributions, Linux Mint, or other derivatives. Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3 ;;
     esac
@@ -39,6 +40,16 @@ detect_platform() {
         case "$ARCH" in
             x86_64|aarch64) ;;
             *) die E_ARCH "Unsupported CPU architecture: $ARCH. A 64-bit Alpine Linux installation (x86_64 or aarch64) is required." 3 ;;
+        esac
+    elif [ "$OS_IS_FREEBSD" = 1 ]; then
+        # FreeBSD has neither dpkg nor rpm, its os-release has no codename to query,
+        # and its uname -m reports the kernel port names (amd64, arm64) rather than
+        # the Linux x86_64 and aarch64 (verified on FreeBSD 15.1-RELEASE-p8).
+        command -v pkg >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'pkg was not found. Run this installer in a standard FreeBSD environment.' 3
+        ARCH=$(uname -m) || die E_DETECTION 'Unable to detect the package architecture.' 3
+        case "$ARCH" in
+            amd64|arm64) ;;
+            *) die E_ARCH "Unsupported CPU architecture: $ARCH. A 64-bit FreeBSD installation (amd64 or arm64) is required." 3 ;;
         esac
     elif [ "$OS_IS_FEDORA" = 1 ] || [ "$OS_IS_OPENSUSE" = 1 ]; then
         # Neither Fedora nor openSUSE has dpkg, and neither os-release has a codename to query.
