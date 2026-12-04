@@ -1,0 +1,28 @@
+name: Check ROS repository liveness
+
+# data/platforms.toml points users at packages.ros.org repositories, and two
+# upstream changes are invisible to the other guards: a release disappearing
+# from packages.ros.org while its row still ships (installers would fail with
+# E_REPOSITORY), and upstream seeding ros-rolling-* for rhel/10, which is the
+# only reason tests/rosdistro-targets.sh tolerates rolling = false there. This
+# scheduled check re-reads every bootstrap_key index, confirms binary rows
+# still carry their advertised distribution, and fails with the exact flip
+# instruction once the rhel/10 exception no longer holds.
+on:
+  schedule:
+    - cron: '59 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Probe packages.ros.org indexes against data/platforms.toml
+        run: bash tests/repo-liveness.sh

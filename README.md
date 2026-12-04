@@ -389,6 +389,7 @@ bash tests/build-scripts.sh
 bash tests/data-consistency.sh
 bash tests/rosdistro-targets.sh      # needs curl + network (skips without them)
 bash tests/bootstrap-checksums.sh    # needs curl + network (skips without them)
+bash tests/repo-liveness.sh          # needs curl + network (skips without them)
 ```
 
 Edit fragments under `lib/` or tables under `data/`, then run `sh build.sh`; the generated
@@ -408,6 +409,11 @@ the release instead of a silent gap. It runs weekly on the runner host.
 `data/bootstrap.toml` against the digests GitHub publishes for the upstream
 `ros-apt-source` release assets, so a re-tagged package or a transcription slip fails a
 weekly check instead of breaking installs with a signature error.
+`tests/repo-liveness.sh` reads the packages.ros.org indexes behind every shipped row: each
+`bootstrap_key` repository must answer, every binary row must still carry its advertised
+`ros-<distro>-*` packages, and the `rolling = false` exception for RHEL 10 is re-verified
+against reality, failing with the exact flip instruction once upstream seeds
+`ros-rolling-*` there.
 
 The RHEL family checks are matrix-driven: `.github/scripts/rhel-matrix.sh` reads
 `data/platforms.toml` and prints the JSON matrix that `ci-rhel.yml` and `published-rhel.yml`
