@@ -31,9 +31,9 @@ diagnose_failure() {
     elif matches 'Packages need to be removed but remove is disabled'; then
         FAILURE_CODE=E_REMOVAL_REQUIRED
         FAILURE_HINT='Setup stopped because it would remove existing packages. Review the APT output, held packages, and OS updates before retrying.'
-    elif matches 'Unable to locate package|has no installation candidate|does not have a Release file|no longer has a Release file|Unable to find a match|No match for argument|No provider of .* found|target not found|no such package|[0-9]+ unavailable|(^|[[:space:]])404([[:space:]]|$)|curl: \(22\)'; then
+    elif matches 'Unable to locate package|has no installation candidate|does not have a Release file|no longer has a Release file|Unable to find a match|No match for argument|No provider of .* found|target not found|no such package|No packages available to install matching|[0-9]+ unavailable|(^|[[:space:]])404([[:space:]]|$)|curl: \(22\)'; then
         FAILURE_CODE=E_REPOSITORY
-        FAILURE_HINT='A package or repository is unavailable. Check the OS/ROS combination, APT sources, DNF repositories, Zypper repositories, pacman sync databases, /etc/apk/repositories, and HTTP status. For HTTP 403 or 429, also check proxy or server access limits.'
+        FAILURE_HINT='A package or repository is unavailable. Check the OS/ROS combination, APT sources, DNF repositories, Zypper repositories, pacman sync databases, /etc/apk/repositories, FreeBSD pkg repositories, and HTTP status. For HTTP 403 or 429, also check proxy or server access limits.'
     elif matches 'Connection failed|Failed to fetch|Failed to connect|Could not connect|Connection timed out|Connection refused|Network is unreachable|failed to synchronize all databases|curl: \((5|7|18|28|52|55|56)\)'; then
         FAILURE_CODE=E_NETWORK
         FAILURE_HINT='The download failed. Check your internet connection, firewall, and proxy settings, then try again.'
