@@ -14,6 +14,8 @@ init_log() {
         REPAIR_HINT='sudo pacman -Syu'
     elif [ "${OS_IS_ALPINE:-0}" = 1 ]; then
         REPAIR_HINT='sudo apk fix'
+    elif [ "${OS_IS_FREEBSD:-0}" = 1 ]; then
+        REPAIR_HINT='sudo pkg upgrade -f'
     else
         REPAIR_HINT='sudo dpkg --configure -a'
     fi

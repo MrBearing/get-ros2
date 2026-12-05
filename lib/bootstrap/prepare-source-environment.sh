@@ -35,6 +35,18 @@ prepare_source_environment() {
         # repository to add.
         apk_install 'Install prerequisite packages' \
             ca-certificates curl build-base cmake git make patch wget python3 python3-dev py3-pip
+    elif [ "$OS_IS_FREEBSD" = 1 ]; then
+        pkg_refresh 'Update the OS package indexes'
+        # FreeBSD base ships clang (cc / c++), make, and patch but no Python, cmake,
+        # or git, and its container images have no root certificate bundle. gmake is
+        # the GNU make some ports of the ROS 2 closure expect. There is no locale
+        # step: base ships every UTF-8 locale and there is no locale-gen. pip comes
+        # from the interpreter itself because FreeBSD has no distribution-wide pip
+        # package name that survives Python upgrades. There is no ROS 2 repository
+        # to add.
+        pkg_install 'Install prerequisite packages' \
+            ca_root_nss curl wget cmake git gmake patch python3 sudo
+        run_root 'Bootstrap pip in the system interpreter' python3 -m ensurepip --upgrade
     elif [ "$OS_IS_FEDORA" = 1 ]; then
         dnf_makecache 'Update the OS package indexes'
         # Fedora has no locale-gen; the language pack ships the UTF-8 locales.
@@ -79,12 +91,15 @@ prepare_source_environment() {
     if [ "$OS_IS_ALPINE" = 1 ]; then
         say 'Alpine Linux is an experimental source-only target: the official ROS 2 repository publishes no Alpine Linux packages, so every ROS 2 dependency is built from source.'
     fi
-    if [ "$DISTRO" = humble ] && [ "$OS_IS_FEDORA" != 1 ] && [ "$OS_IS_OPENSUSE" != 1 ] && [ "$OS_IS_ARCH" != 1 ] && [ "$OS_IS_ALPINE" != 1 ]; then
+    if [ "$OS_IS_FREEBSD" = 1 ]; then
+        say 'FreeBSD is an experimental source-only target: the official ROS 2 repository publishes no FreeBSD packages, so every ROS 2 dependency is built from source.'
+    fi
+    if [ "$DISTRO" = humble ] && [ "$OS_IS_FEDORA" != 1 ] && [ "$OS_IS_OPENSUSE" != 1 ] && [ "$OS_IS_ARCH" != 1 ] && [ "$OS_IS_ALPINE" != 1 ] && [ "$OS_IS_FREEBSD" != 1 ]; then
         apt_install 'Upgrade systemd and udev packages on Ubuntu 22.04' \
             --only-upgrade systemd systemd-sysv udev libudev1 libsystemd0
     fi
     # Follow each distribution's official source-build prerequisites.
-    if [ "$OS_IS_OPENSUSE" = 1 ] || [ "$OS_IS_ARCH" = 1 ] || [ "$OS_IS_ALPINE" = 1 ]; then
+    if [ "$OS_IS_OPENSUSE" = 1 ] || [ "$OS_IS_ARCH" = 1 ] || [ "$OS_IS_ALPINE" = 1 ] || [ "$OS_IS_FREEBSD" = 1 ]; then
         # None of these distributions publishes ros-dev-tools, python3-pytest-* packages,
         # or the ROS 2 developer tools, so pip supplies them. The names are the PyPI ones.
         set -- rosdep vcstool colcon-core colcon-common-extensions colcon-ros
@@ -110,7 +125,7 @@ prepare_source_environment() {
                 set -- "$@" python3-flake8-blind-except python3-flake8-class-newline python3-flake8-deprecated
             fi ;;
     esac
-    if [ "$OS_IS_OPENSUSE" = 1 ] || [ "$OS_IS_ARCH" = 1 ] || [ "$OS_IS_ALPINE" = 1 ]; then
+    if [ "$OS_IS_OPENSUSE" = 1 ] || [ "$OS_IS_ARCH" = 1 ] || [ "$OS_IS_ALPINE" = 1 ] || [ "$OS_IS_FREEBSD" = 1 ]; then
         # None of these distributions publishes the python3-* development packages, so pip
         # supplies the same tools under their PyPI names: python3-pytest-mock is
         # pytest-mock. Keep the rosdep key form for the coverage report first.

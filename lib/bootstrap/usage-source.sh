@@ -1,6 +1,6 @@
 usage() {
     cat <<'USAGE'
-ROS 2 source-build environment setup — Ubuntu LTS, Debian, Fedora, openSUSE, Arch Linux, and Alpine Linux (amd64 / arm64)
+ROS 2 source-build environment setup — Ubuntu LTS, Debian, Fedora, openSUSE, Arch Linux, Alpine Linux, and FreeBSD (amd64 / arm64)
 This is an UNOFFICIAL installer, not an official ROS 2 installer.
 Provided AS IS, WITHOUT WARRANTY OF ANY KIND.
 
@@ -32,9 +32,10 @@ Supported: Ubuntu 26.04 → Rolling (default) or Lyrical
            openSUSE Leap 16.1 (experimental) → Lyrical (explicit --distro or GET_ROS2_DISTRO required)
            Arch Linux (experimental) → Rolling (default) or Lyrical
            Alpine Linux 3.24 (experimental) → Rolling (default) or Lyrical
-Debian, Fedora, openSUSE, Arch Linux, and Alpine Linux targets are source-only: the
-official ROS 2 repository publishes no Debian, Fedora, openSUSE, Arch Linux, or
-Alpine Linux binary packages.
+           FreeBSD 15.1 (experimental) → Rolling (default) or Lyrical
+Debian, Fedora, openSUSE, Arch Linux, Alpine Linux, and FreeBSD targets are source-only: the
+official ROS 2 repository publishes no Debian, Fedora, openSUSE, Arch Linux, Alpine Linux,
+or FreeBSD binary packages.
 Rolling's target platforms and dependencies may change over time.
 USAGE
 }

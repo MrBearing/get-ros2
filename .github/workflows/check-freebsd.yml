@@ -1,0 +1,83 @@
+name: Check the FreeBSD target
+
+on:
+  workflow_call:
+    inputs:
+      freebsd:
+        required: true
+        type: string
+      source:
+        required: true
+        type: string
+      distro:
+        type: string
+        default: ''
+
+      source_profile:
+        type: string
+        default: auto
+      source_package_workers:
+        type: string
+        default: ''
+      source_compiler_jobs:
+        type: string
+        default: ''
+
+      source_cache:
+        type: string
+        default: 'on'
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Shell and failure checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Validate the test configuration
+        env:
+          FREEBSD_RELEASE: ${{ inputs.freebsd }}
+          INSTALLER_SOURCE: ${{ inputs.source }}
+          SOURCE_BUILD_DISTRO: ${{ inputs.distro }}
+        run: |
+          case "$FREEBSD_RELEASE" in 15.1) ;; *) exit 1 ;; esac
+          case "$INSTALLER_SOURCE" in repository|published) ;; *) exit 1 ;; esac
+          case "$SOURCE_BUILD_DISTRO" in ''|lyrical|rolling) ;; *) exit 1 ;; esac
+      - name: Generate the scripts from data/ and lib/
+        run: |
+          sh build.sh
+          python3 tools/generate_tables.py --check
+          bash tests/data-consistency.sh
+      # FreeBSD binaries cannot execute on the Linux kernel (no binfmt translator),
+      # and GitHub hosts no FreeBSD runner, so this job verifies the FreeBSD code
+      # path with the mock pkg database instead of a real FreeBSD system. The
+      # mock suites cover detection, the prepare branch, diagnostics, and the
+      # binary-install rejection. A QEMU-based end-to-end run against the official
+      # cloudinit image is the manual verification path.
+      - name: Exercise the FreeBSD path against the mock pkg database
+        env:
+          INSTALLER_SOURCE: ${{ inputs.source }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends shellcheck expect ca-certificates
+          shellcheck --shell=sh install.sh
+          shellcheck --shell=sh setup-source.sh
+          shellcheck --shell=sh build.sh
+          shellcheck --shell=bash tests/*.sh .github/scripts/*.sh
+          sh build.sh --check
+          bash tests/build-scripts.sh
+          bash tests/source-setup.sh
+          bash tests/environment.sh
+          bash tests/regression.sh
+
+  # No source-build job: rosdistro's rosdep database has FreeBSD entries for 227
+  # keys but none for python3-osrf-pycommon, python3-types-pyyaml, clang, acl,
+  # and nlohmann-json-dev, all of which the demo dependency closure requires, so
+  # rosdep install stops before compilation. There is also no FreeBSD runner or
+  # container that could execute the build. A QEMU cloudinit run remains the
+  # manual verification path until upstream adds the missing keys.

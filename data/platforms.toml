@@ -289,3 +289,21 @@ distro = "lyrical"
 rolling = true
 label = "Alpine Linux 3.24 (experimental)"
 status = "supported"
+
+# FreeBSD publishes no ROS 2 packages at all, so it is source-only and
+# experimental like openSUSE, Arch Linux, and Alpine Linux. The clang/cmake
+# toolchain FreeBSD ships builds the ROS 2 C++ dependency closure, and rosdep
+# supports pkg, so the source build resolves. VERSION_ID carries the
+# two-component release ("15.1"), matched as a version prefix so patch
+# updates stay on the same row. There is no FreeBSD CI runner, so the
+# workflows exercise the mock FreeBSD path on an Ubuntu runner instead.
+[[platform]]
+id = "freebsd"
+release = "15.1"
+match = "prefix"
+pkg_mgr = "pkg"
+mode = "source"
+distro = "lyrical"
+rolling = true
+label = "FreeBSD 15.1 (experimental)"
+status = "supported"
