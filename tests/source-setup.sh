@@ -82,7 +82,10 @@ case "$name" in
                 done ;;
             *) exit 99 ;;
         esac ;;
-    cc|c++|cmake|git|vcs|colcon|locale-gen|add-apt-repository|python3) ;;
+    cc|c++|cmake|git|vcs|colcon|locale-gen|add-apt-repository) ;;
+    python3)
+        # FreeBSD derives the ports flavour from the active interpreter.
+        if [[ $1 == -c ]]; then echo pyNN; fi ;;
     *) exit 99 ;;
 esac
 MOCK
@@ -571,6 +574,8 @@ for shell in "${shells[@]}"; do
             contains calls 'pkg update --quiet'
             contains calls 'pkg install -y --quiet ca_root_nss curl wget cmake git gmake patch python3 sudo'
             contains calls 'python3 -m ensurepip --upgrade'
+            # The mock interpreter reports pyNN, so the ports type checker name is derived.
+            contains calls 'pkg install -y --quiet pyNN-mypy'
             contains calls 'python3 -m pip install --quiet --no-input --break-system-packages'
             contains calls 'pip install --quiet --no-input --break-system-packages --root-user-action=ignore rosdep vcstool colcon-core colcon-common-extensions colcon-ros'
             contains calls "rosdep update --rosdistro $distro"

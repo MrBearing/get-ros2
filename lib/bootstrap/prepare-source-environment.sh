@@ -47,6 +47,17 @@ prepare_source_environment() {
         pkg_install 'Install prerequisite packages' \
             ca_root_nss curl wget cmake git gmake patch python3 sudo
         run_root 'Bootstrap pip in the system interpreter' python3 -m ensurepip --upgrade
+        # mypy depends on the Rust-backed ast-serialize binding, which has no
+        # FreeBSD wheel and cannot build under pip without a Rust toolchain, so
+        # the ports collection supplies the type checker under the active Python
+        # version's flavour. A dry run must not execute the interpreter, so it
+        # prints the flavour placeholder instead.
+        if [ "$DRY_RUN" -eq 1 ]; then
+            FREEBSD_PYFLAVOUR=pyNN
+        else
+            FREEBSD_PYFLAVOUR=$(python3 -c 'import sys; print(f"py3{sys.version_info[1]}")')
+        fi
+        pkg_install 'Install the type checker from the ports collection' "$FREEBSD_PYFLAVOUR-mypy"
     elif [ "$OS_IS_FEDORA" = 1 ]; then
         dnf_makecache 'Update the OS package indexes'
         # Fedora has no locale-gen; the language pack ships the UTF-8 locales.
