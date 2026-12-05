@@ -44,6 +44,17 @@ run() {
     pwsh -NoProfile -NonInteractive "$@" >"$root/stdout" 2>"$root/stderr" || status=$?
     LAST_STATUS=$status
 }
+# Run the installer with a controlled environment (used by the -InstallPixi
+# cases, which need a PATH without pixi). The absolute pwsh path is required
+# because env resolves the command against the environment it is about to set.
+pwsh_bin=$(command -v pwsh)
+run_env() {
+    local status=0
+    : > "$root/stdout"
+    : > "$root/stderr"
+    env "$@" >"$root/stdout" 2>"$root/stderr" || status=$?
+    LAST_STATUS=$status
+}
 
 # 1. The file parses without syntax errors.
 run -Command "\
@@ -201,4 +212,82 @@ contains stderr 'ERROR E_REMOVAL_REQUIRED:'
 grep -Fq 'keep me' "$winroot/lyrical/user-file.txt" || fail 'existing user file was touched'
 unset GET_ROS2_WINDOWS_LOCAL_ASSET
 pass 'e2e: foreign workspace refused, files preserved'
+
+# --- -InstallPixi: verified pixi bootstrap --------------------------------------
+# pixi is a third-party tool, so it is only installed with an explicit
+# -InstallPixi, after the confirmation prompt, and only when its SHA-256
+# matches the digest GitHub publishes. GET_ROS2_WINDOWS_LOCAL_PIXI (mock mode
+# only) replaces the prefix-dev/pixi release lookup with a local fixture.
+pixi_fixture() {
+    # A zip holding an executable 'pixi' that records its arguments.
+    local zip=$1 record=$2
+    local stage=$root/pstage
+    rm -rf "$stage"
+    mkdir -p "$stage"
+    cat > "$stage/pixi" <<FIXTURE
+#!/usr/bin/env bash
+printf 'pixi %s\n' "\$*" >> '$record'
+FIXTURE
+    chmod 755 "$stage/pixi"
+    python3 - "$zip" "$stage" <<'PY'
+import os, stat, sys, zipfile
+zip_path, stage = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(zip_path, 'w') as archive:
+    for base, _, files in os.walk(stage):
+        for name in files:
+            full = os.path.join(base, name)
+            rel = os.path.relpath(full, stage)
+            zi = zipfile.ZipInfo(rel)
+            zi.external_attr = (stat.S_IFREG | 0o755) << 16
+            with open(full, 'rb') as handle:
+                archive.writestr(zi, handle.read())
+PY
+}
+
+# 13. A missing pixi stops with E_TOOLS and names -InstallPixi as the opt-in.
+# Cases 13-16 run with PATH=/usr/bin:/bin: no fake pixi, but bash and coreutils still resolve.
+rm -f "$root/pixi-calls"
+run_env PATH="/usr/bin:/bin" GET_ROS2_WINDOWS_MOCK=1 \
+    "$pwsh_bin" -NoProfile -NonInteractive -File "$script" -Distro lyrical -Root "$winroot" -DryRun
+[ "$LAST_STATUS" -eq 127 ] || fail "missing pixi without -InstallPixi exited $LAST_STATUS"
+contains stderr 'ERROR E_TOOLS:'
+contains stderr '-InstallPixi'
+contains stderr 'https://pixi.sh/latest/'
+pass 'missing pixi names -InstallPixi and the official page'
+
+# 14. -InstallPixi combined with -DryRun is refused: installation is a change.
+run_env PATH="/usr/bin:/bin" GET_ROS2_WINDOWS_MOCK=1 \
+    "$pwsh_bin" -NoProfile -NonInteractive -File "$script" -Distro lyrical -Root "$winroot" -DryRun -InstallPixi
+[ "$LAST_STATUS" -eq 3 ] || fail "-InstallPixi with -DryRun exited $LAST_STATUS"
+contains stderr 'ERROR E_ARGUMENT:'
+pass '-InstallPixi refuses -DryRun'
+
+# 15. -InstallPixi installs a verified pixi and the run uses it.
+rm -rf "$winroot"
+pixi_home=$root/pixi-home
+pixi_zip=$root/pixi.zip
+pixi_record=$root/installed-pixi-calls
+pixi_fixture "$pixi_zip" "$pixi_record"
+pixi_sum=$(sha256sum "$pixi_zip" | cut -d' ' -f1)
+run_env PATH="/usr/bin:/bin" GET_ROS2_WINDOWS_MOCK=1 \
+    GET_ROS2_WINDOWS_LOCAL_ASSET="$zipdir/flat.zip|$flat_sum" \
+    GET_ROS2_WINDOWS_LOCAL_PIXI="$pixi_zip|$pixi_sum" PIXI_HOME="$pixi_home" \
+    "$pwsh_bin" -NoProfile -NonInteractive -File "$script" -Distro lyrical -Root "$winroot" -Yes -InstallPixi
+[ "$LAST_STATUS" -eq 0 ] || fail "-InstallPixi happy path exited $LAST_STATUS"
+contains stdout 'pixi SHA-256 verified.'
+contains stdout 'ROS 2 lyrical is installed'
+[ -x "$pixi_home/bin/pixi" ] || fail 'pixi was not installed under PIXI_HOME/bin'
+grep -Fq 'pixi install' "$pixi_record" || fail 'installed pixi was not used for pixi install'
+pass '-InstallPixi installs a verified pixi and uses it'
+
+# 16. A pixi digest mismatch installs nothing.
+rm -rf "$winroot" "$pixi_home"
+run_env PATH="/usr/bin:/bin" GET_ROS2_WINDOWS_MOCK=1 \
+    GET_ROS2_WINDOWS_LOCAL_ASSET="$zipdir/flat.zip|$flat_sum" \
+    GET_ROS2_WINDOWS_LOCAL_PIXI="$pixi_zip|$(printf 'nope' | sha256sum | cut -d' ' -f1)" PIXI_HOME="$pixi_home" \
+    "$pwsh_bin" -NoProfile -NonInteractive -File "$script" -Distro lyrical -Root "$winroot" -Yes -InstallPixi
+[ "$LAST_STATUS" -eq 10 ] || fail "pixi digest mismatch exited $LAST_STATUS"
+contains stderr 'ERROR E_CHECKSUM:'
+[ ! -e "$pixi_home/bin/pixi" ] || fail 'a mismatched pixi was installed anyway'
+pass '-InstallPixi stops on SHA-256 mismatch, installs nothing'
 printf '%s passed\n' "$count"

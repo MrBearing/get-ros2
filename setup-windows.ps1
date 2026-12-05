@@ -42,6 +42,7 @@ param(
     [string]$Root = 'C:\dev',
     [switch]$DryRun,
     [switch]$Yes,
+    [switch]$InstallPixi,
     [switch]$Help
 )
 
@@ -50,6 +51,21 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 $script:Program = 'get-ros2-windows'
+
+function Get-GithubResource {
+    param([string]$Uri)
+    # GITHUB_TOKEN (or GH_TOKEN) raises the API rate limit; unauthenticated
+    # requests from shared NAT addresses can be exhausted by other users.
+    $token = if ($env:GITHUB_TOKEN) { $env:GITHUB_TOKEN } elseif ($env:GH_TOKEN) { $env:GH_TOKEN } else { $null }
+    $headers = @{ 'Accept' = 'application/vnd.github+json' }
+    if ($token) { $headers['Authorization'] = "Bearer $token" }
+    try {
+        Invoke-RestMethod -Uri $Uri -Headers $headers -TimeoutSec 60
+    }
+    catch {
+        Stop-Die E_NETWORK ("Unable to query the GitHub API ({0}). Check your internet connection, firewall, and proxy settings, then try again. On shared networks, set GITHUB_TOKEN to raise the API rate limit." -f $_.Exception.Message) 1
+    }
+}
 
 function Write-Say {
     param([string]$Message)
@@ -79,6 +95,11 @@ Options:
   -DryRun           Show planned steps without downloads or file changes.
   -Yes              Accept the UNOFFICIAL / WITHOUT WARRANTY notice and skip
                     the confirmation prompt.
+  -InstallPixi      If pixi is missing, download the official pixi binary from
+                    the prefix-dev/pixi GitHub release, verify its SHA-256
+                    against the digest GitHub publishes, and install it under
+                    %USERPROFILE%\.pixi\bin (honours PIXI_HOME). Only this
+                    session's PATH is updated; no registry changes.
   -Help             Show this help.
 
 What this script does:
@@ -92,7 +113,9 @@ What this script does:
 
 What this script never does:
   - It does not install pixi, Visual Studio Build Tools, or anything else
-    silently. If pixi is missing it prints the official pixi install page.
+    silently. pixi is only installed with an explicit -InstallPixi, and then
+    only after the confirmation prompt and a SHA-256 check. Without it, a
+    missing pixi stops the script with a pointer to https://pixi.sh/latest/ .
   - It does not touch ROS 2 apt/rpm repositories. On Windows, ROS 2 uses
     pixi with conda-forge packages instead.
 
@@ -140,10 +163,103 @@ if ($RootFull.Contains(' ')) {
 $Workspace = Join-Path $RootFull $Distro
 
 # --- pixi -----------------------------------------------------------------------
+# pixi is a third-party tool, so it is never installed silently. Without
+# -InstallPixi a missing pixi stops the script with a pointer to the official
+# page. With -InstallPixi the binary comes from the prefix-dev/pixi GitHub
+# release and is verified against the digest GitHub publishes for that asset,
+# the same trust model as the ROS 2 archive below. Installation happens only
+# after the confirmation prompt, like every other system change here.
+
+function Install-Pixi {
+    param([object]$Release, [object]$Asset, [string]$Expected)
+    Write-Say 'pixi was not found and -InstallPixi was requested; verifying before installing.'
+    $pixiTempDir = Join-Path ([System.IO.Path]::GetTempPath()) ('get-ros2-pixi-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $pixiTempDir -Force | Out-Null
+    try {
+        $pixiZip = Join-Path $pixiTempDir $Asset.name
+        Write-Say ("Downloading pixi {0} ..." -f $Release.tag_name)
+        try {
+            if ($script:LocalPixiPath) {
+                # Mock hook only: a local fixture stands in for the pixi asset.
+                Copy-Item -LiteralPath $script:LocalPixiPath -Destination $pixiZip
+            }
+            else {
+                Invoke-WebRequest -Uri $Asset.browser_download_url -OutFile $pixiZip -TimeoutSec 0
+            }
+        }
+        catch {
+            Stop-Die E_NETWORK ("The pixi download failed ({0}). Check your internet connection, firewall, and proxy settings, then try again." -f $_.Exception.Message) 1
+        }
+        $pixiActual = (Get-FileHash -Algorithm SHA256 -LiteralPath $pixiZip).Hash.ToLowerInvariant()
+        if ($pixiActual -ne $Expected) {
+            Stop-Die E_CHECKSUM ("The downloaded pixi archive does not match the SHA-256 digest published by GitHub ({0}). Nothing was installed." -f $Expected) 10
+        }
+        Write-Say 'pixi SHA-256 verified.'
+        $pixiHome = if ($env:PIXI_HOME) { $env:PIXI_HOME } else { Join-Path $env:USERPROFILE '.pixi' }
+        $pixiBin = Join-Path $pixiHome 'bin'
+        New-Item -ItemType Directory -Path $pixiBin -Force | Out-Null
+        Expand-Archive -LiteralPath $pixiZip -DestinationPath $pixiBin -Force
+        $pixiBinary = Join-Path $pixiBin ('pixi{0}' -f ($(if ($IsWindows) { '.exe' } else { '' })))
+        if (-not (Test-Path -LiteralPath $pixiBinary)) {
+            Stop-Die E_REPOSITORY ("The pixi archive extracted without a pixi binary at {0}. Install pixi from https://pixi.sh/latest/ instead." -f $pixiBin) 1
+        }
+        # Only this process is updated; the official installer owns the
+        # persistent PATH so this script never edits the registry.
+        $env:PATH = "$pixiBin$([System.IO.Path]::PathSeparator)$env:PATH"
+    }
+    finally {
+        Remove-Item -LiteralPath $pixiTempDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
 
 $Pixi = Get-Command pixi -ErrorAction SilentlyContinue
+$NeedPixiInstall = $false
+$PixiRelease = $null
+$PixiAsset = $null
+$PixiExpected = $null
+$script:LocalPixiPath = $null
 if (-not $Pixi) {
-    Stop-Die E_TOOLS 'pixi was not found on PATH. Install it with the official Windows installer or installer script from https://pixi.sh/latest/ , then open a new terminal so pixi is on PATH, and rerun this script. This installer does not install third-party tools for you.' 127
+    if (-not $InstallPixi) {
+        Stop-Die E_TOOLS 'pixi was not found on PATH. Install it with the official Windows installer or installer script from https://pixi.sh/latest/ , then open a new terminal so pixi is on PATH, and rerun this script. To let this installer fetch and verify the official pixi binary for you, rerun with -InstallPixi.' 127
+    }
+    if ($DryRun) {
+        Stop-Die E_ARGUMENT 'pixi was not found on PATH, so -InstallPixi would download and install it; a dry run makes no changes. Rerun without -DryRun to install pixi, or without -InstallPixi to stop with instructions instead.' 3
+    }
+    # Test hook (mock mode only): GET_ROS2_WINDOWS_LOCAL_PIXI='path|sha256'
+    # replaces the prefix-dev/pixi release lookup with a local fixture, so the
+    # verify/extract/PATH flow can be exercised without the GitHub API.
+    if ($IsMock -and $env:GET_ROS2_WINDOWS_LOCAL_PIXI) {
+        $pixiParts = $env:GET_ROS2_WINDOWS_LOCAL_PIXI -split '\|', 2
+        $script:LocalPixiPath = $pixiParts[0]
+        $PixiRelease = [pscustomobject]@{ tag_name = 'mock' }
+        $PixiAsset = [pscustomobject]@{
+            name                 = Split-Path -Leaf $pixiParts[0]
+            digest               = 'sha256:' + $pixiParts[1]
+            browser_download_url = $pixiParts[0]
+        }
+        $PixiExpected = $pixiParts[1].ToLowerInvariant()
+        $NeedPixiInstall = $true
+    }
+    else {
+        $PixiRelease = Get-GithubResource 'https://api.github.com/repos/prefix-dev/pixi/releases/latest'
+        $pixiTarget = if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64') {
+            'aarch64-pc-windows-msvc'
+        }
+        else {
+            'x86_64-pc-windows-msvc'
+        }
+        $PixiAsset = $PixiRelease.assets | Where-Object { $_.name -eq ('pixi-{0}.zip' -f $pixiTarget) } | Select-Object -First 1
+        if (-not $PixiAsset) {
+            Stop-Die E_REPOSITORY ("The prefix-dev/pixi release '{0}' publishes no {1}.zip asset, so pixi cannot be verified. Install it from https://pixi.sh/latest/ instead." -f $PixiRelease.tag_name, $pixiTarget) 1
+        }
+        if ($PixiAsset.PSObject.Properties['digest'] -and $PixiAsset.digest -like 'sha256:*') {
+            $PixiExpected = $PixiAsset.digest.Substring('sha256:'.Length).ToLowerInvariant()
+        }
+        if (-not $PixiExpected) {
+            Stop-Die E_REPOSITORY ("The pixi asset '{0}' publishes no sha256 digest, so this installer will not install it. Install pixi from https://pixi.sh/latest/ instead." -f $PixiAsset.name) 1
+        }
+        $NeedPixiInstall = $true
+    }
 }
 
 # --- Resolve the official release asset ------------------------------------------
@@ -154,21 +270,6 @@ if (-not $Pixi) {
 # …-windows-AMD64.zip after), so discovery is name-pattern based. GitHub
 # publishes a 'sha256:…' digest for every release asset; that digest is the
 # verification source, so no separate checksum file is needed.
-
-function Get-GithubResource {
-    param([string]$Uri)
-    # GITHUB_TOKEN (or GH_TOKEN) raises the API rate limit; unauthenticated
-    # requests from shared NAT addresses can be exhausted by other users.
-    $token = if ($env:GITHUB_TOKEN) { $env:GITHUB_TOKEN } elseif ($env:GH_TOKEN) { $env:GH_TOKEN } else { $null }
-    $headers = @{ 'Accept' = 'application/vnd.github+json' }
-    if ($token) { $headers['Authorization'] = "Bearer $token" }
-    try {
-        Invoke-RestMethod -Uri $Uri -Headers $headers -TimeoutSec 60
-    }
-    catch {
-        Stop-Die E_NETWORK ("Unable to query the GitHub API ({0}). Check your internet connection, firewall, and proxy settings, then try again. On shared networks, set GITHUB_TOKEN to raise the API rate limit." -f $_.Exception.Message) 1
-    }
-}
 
 if ($Distro -eq 'rolling') {
     $nightlies = Get-GithubResource 'https://api.github.com/repos/ros2/ros2/releases/tags/release-rolling-nightlies'
@@ -226,6 +327,10 @@ Write-Say ("Distribution:  {0}" -f $Distro)
 Write-Say ("Release asset: {0} ({1:N0} bytes)" -f $asset.name, [long]$asset.size)
 Write-Say ("Expected SHA-256: {0}" -f $expected)
 Write-Say ("Installation root: {0} (workspace: {1})" -f $RootFull, $Workspace)
+if ($NeedPixiInstall) {
+    Write-Say ('pixi is missing; -InstallPixi will install {0} ({1}) after verification.' -f $PixiAsset.name, $PixiRelease.tag_name)
+    Write-Say ('pixi expected SHA-256: {0}' -f $PixiExpected)
+}
 
 if ($DryRun) {
     Write-Say 'Dry run: planning only. No downloads, no file changes.'
@@ -250,6 +355,16 @@ if (-not $Yes) {
     if ($answer -notin @('y', 'Y', 'yes', 'Yes', 'YES')) {
         Stop-Die E_CANCELLED 'Installation cancelled. No changes were made.' 5
     }
+}
+
+# Install pixi first when requested: every later step calls the pixi binary.
+if ($NeedPixiInstall) {
+    Install-Pixi -Release $PixiRelease -Asset $PixiAsset -Expected $PixiExpected
+    $Pixi = Get-Command pixi -ErrorAction SilentlyContinue
+    if (-not $Pixi) {
+        Stop-Die E_TOOLS 'pixi was installed but could not be started from the new install directory. Open a new terminal so PATH includes it, then rerun this script.' 127
+    }
+    Write-Say ('Using pixi from {0}' -f $Pixi.Source)
 }
 
 # --- Download and verify ------------------------------------------------------------
