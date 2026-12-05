@@ -413,6 +413,13 @@ for kernel in Darwin MINGW64_NT FreeBSD; do
     read_only
     pass "unsupported kernel: $kernel"
 done
+# Native Windows guidance must name the official pixi procedure, not just WSL.
+reset "MOCK_KERNEL=MINGW64_NT"
+run 3 /bin/sh "$root/install.sh" --yes
+contains stderr 'pixi'
+contains stderr 'Windows-Install-Binary.html'
+read_only
+pass "Windows rejection names the official pixi procedure"
 for arch in armhf i386; do
     reset "MOCK_ARCH=$arch"
     run 3 /bin/sh "$root/install.sh" --yes
