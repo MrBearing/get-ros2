@@ -22,7 +22,7 @@ detect_platform() {
         alpine) detect_alpine_source ;;
         freebsd) detect_freebsd_source ;;
         *)
-            die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. This installer supports Ubuntu LTS, Debian, Fedora, openSUSE, Arch Linux, and Alpine Linux for source builds, and does not support RHEL-based distributions, Linux Mint, or other derivatives. Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3 ;;
+            die E_OS "Unsupported distribution: ${PRETTY_NAME:-$ID}. This installer supports Ubuntu LTS, Debian, Fedora, openSUSE, Arch Linux, Alpine Linux, and FreeBSD for source builds, and does not support RHEL-based distributions, Linux Mint, or other derivatives. Official instructions: https://docs.ros.org/en/rolling/Installation.html" 3 ;;
     esac
     if [ "$OS_IS_ARCH" = 1 ]; then
         # Arch has neither dpkg nor rpm, and its os-release has no codename to query.

@@ -13,8 +13,9 @@ set -euo pipefail
 name=${0##*/}
 printf '%s %s\n' "$name" "$*" >> "$TEST_ENV_ROOT/calls"
 case "$name:$*" in
-    uname:-s) echo Linux ;;
-    uname:-m) case $TEST_ENV_ARCH in amd64) echo x86_64 ;; arm64) echo aarch64 ;; esac ;;
+    uname:-s) echo "${TEST_ENV_KERNEL:-Linux}" ;;
+    uname:-m) if [[ ${TEST_ENV_KERNEL:-Linux} == FreeBSD ]]; then echo "$TEST_ENV_ARCH"
+        else case $TEST_ENV_ARCH in amd64) echo x86_64 ;; arm64) echo aarch64 ;; esac; fi ;;
     dpkg:--print-architecture) echo "$TEST_ENV_ARCH" ;;
     df:*)
         printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n'
@@ -24,7 +25,7 @@ case "$name:$*" in
 esac
 MOCK
 chmod +x "$root/bin/mock"
-for tool in uname dpkg apt-get sudo id curl dpkg-query locale-gen add-apt-repository rosdep runuser dnf zypper rpm pacman apk df flock; do
+for tool in uname dpkg apt-get sudo id curl dpkg-query locale-gen add-apt-repository rosdep runuser dnf zypper rpm pacman apk pkg df flock; do
     ln -s mock "$root/bin/$tool"
 done
 export PATH="$root/bin:$PATH"
@@ -41,6 +42,7 @@ set_os_fedora() { printf 'ID=fedora\nVERSION_ID=%s\n' "$1" > "$root/os-release";
 set_os_opensuse() { printf 'ID=%s\nVERSION_ID=%s\n' "$1" "$2" > "$root/os-release"; }
 set_os_arch() { printf 'ID=arch\nVERSION_ID=%s\n' "$1" > "$root/os-release"; }
 set_os_alpine() { printf 'ID=alpine\nVERSION_ID=%s\n' "$1" > "$root/os-release"; }
+set_os_freebsd() { printf 'ID=freebsd\nVERSION_ID=%s\n' "$1" > "$root/os-release"; }
 run() {
     local expected=$1 script=$2 status=0
     shift 2
@@ -292,6 +294,32 @@ for shell in "${shells[@]}"; do
                 contains stderr 'ERROR E_OS:'
                 pass "unsupported Alpine release rejected by environment: $shell / $script / $version"
             done
+            # FreeBSD reports a two-component VERSION_ID and a FreeBSD kernel name;
+            # its uname -m reports amd64/arm64 rather than the Linux architecture names.
+            for distro in lyrical rolling; do
+                set_os_freebsd 15.1
+                for TEST_ENV_ARCH in amd64 arm64; do
+                    run 0 "$script" TEST_ENV_KERNEL=FreeBSD "GET_ROS2_DISTRO=$distro" -- --dry-run
+                    selected "$script" "$distro"
+                    contains stdout 'Detected: FreeBSD 15.1 (experimental)'
+                    pass "FreeBSD environment selection: $shell / $script / $TEST_ENV_ARCH / $distro"
+                done
+            done
+            set_os_freebsd 15.1
+            run 0 "$script" TEST_ENV_KERNEL=FreeBSD -- --dry-run
+            selected "$script" rolling
+            pass "FreeBSD default environment uses Rolling: $shell / $script"
+            set_os_freebsd 15.1
+            run 3 "$script" TEST_ENV_KERNEL=FreeBSD GET_ROS2_DISTRO=humble -- --dry-run
+            contains stderr 'ERROR E_DISTRO:'
+            pass "FreeBSD-incompatible environment distro rejected: $shell / $script"
+            for version in 14.4 15.2 16.0; do
+                set_os_freebsd "$version"
+                run 3 "$script" TEST_ENV_KERNEL=FreeBSD GET_ROS2_DISTRO=lyrical -- --dry-run
+                contains stderr 'ERROR E_OS:'
+                pass "unsupported FreeBSD release rejected by environment: $shell / $script / $version"
+            done
+            TEST_ENV_ARCH=amd64
         fi
     done
 done

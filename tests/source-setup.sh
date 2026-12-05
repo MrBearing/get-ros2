@@ -22,7 +22,12 @@ fi
 case "$name" in
     uname)
         if [[ $1 == -m ]]; then
-            case $ARCH in amd64) echo x86_64 ;; arm64) echo aarch64 ;; *) echo "$ARCH" ;; esac
+            if [[ $KERNEL == FreeBSD ]]; then
+                # FreeBSD's uname -m reports the kernel port names as-is.
+                echo "$ARCH"
+            else
+                case $ARCH in amd64) echo x86_64 ;; arm64) echo aarch64 ;; *) echo "$ARCH" ;; esac
+            fi
         else
             echo "$KERNEL"
         fi ;;
@@ -43,6 +48,9 @@ case "$name" in
         [[ $LC_ALL == C && $DEBIAN_FRONTEND == noninteractive ]]
         [[ -z $(cat) ]] ;;
     apk)
+        [[ $LC_ALL == C && $DEBIAN_FRONTEND == noninteractive ]]
+        [[ -z $(cat) ]] ;;
+    pkg)
         [[ $LC_ALL == C && $DEBIAN_FRONTEND == noninteractive ]]
         [[ -z $(cat) ]] ;;
     id)
@@ -79,7 +87,7 @@ case "$name" in
 esac
 MOCK
 chmod +x "$root/bin/mock"
-for tool in uname dpkg dpkg-query rpm dnf zypper pacman apk id getent runuser sudo curl apt-get rosdep cc c++ cmake git vcs colcon locale-gen add-apt-repository python3; do ln -s mock "$root/bin/$tool"; done
+for tool in uname dpkg dpkg-query rpm dnf zypper pacman apk pkg id getent runuser sudo curl apt-get rosdep cc c++ cmake git vcs colcon locale-gen add-apt-repository python3; do ln -s mock "$root/bin/$tool"; done
 export PATH="$root/bin:$PATH"
 sha=$(printf 'test repository package\n' | sha256sum); sha=${sha%% *}
 sed -E -e "s|/etc/os-release|$root/os-release|g" \
@@ -550,6 +558,78 @@ for shell in "${shells[@]}"; do
     contains stderr 'Alpine Linux edge and pre-release versions are not supported'
     absent calls apk
     pass "Alpine Linux edge is rejected: $shell"
+    # FreeBSD publishes no ROS 2 packages and none of the python3-* development
+    # packages, so pip (bootstrapped with ensurepip) supplies the developer tools.
+    # Base ships every UTF-8 locale and no locale-gen, so setup must not touch
+    # the locale at all. uname -m reports amd64/arm64 rather than the Linux names.
+    for distro in rolling lyrical; do
+        for arch in amd64 arm64; do
+            reset "KERNEL=FreeBSD" "ARCH=$arch"
+            printf 'ID=freebsd\nVERSION_ID=15.1\n' > "$root/os-release"
+            run 0 "$shell" "$root/setup.sh" --yes --distro "$distro"
+            contains stdout "Detected: FreeBSD 15.1 (experimental) / $arch"
+            contains calls 'pkg update --quiet'
+            contains calls 'pkg install -y --quiet ca_root_nss curl wget cmake git gmake patch python3 sudo'
+            contains calls 'python3 -m ensurepip --upgrade'
+            contains calls 'python3 -m pip install --quiet --no-input --break-system-packages'
+            contains calls 'pip install --quiet --no-input --break-system-packages --root-user-action=ignore rosdep vcstool colcon-core colcon-common-extensions colcon-ros'
+            contains calls "rosdep update --rosdistro $distro"
+            contains stdout 'FreeBSD is an experimental source-only target'
+            contains stdout "ROS 2 $distro source-build environment setup completed."
+            # rosdep keys FreeBSD by its two-component version.
+            tool_count=$(pip_tool_count_for "$distro")
+            contains calls 'rosdep db --os=freebsd:15.1'
+            contains stdout "rosdep coverage for freebsd:15.1: $tool_count of $tool_count development tool keys resolve."
+            report_is_read_only
+            contains stdout "https://raw.githubusercontent.com/ros2/ros2/$distro/ros2.repos"
+            # PyPI names replace the distribution packages FreeBSD does not publish.
+            contains calls 'mypy pytest pytest-mock pytest-repeat pytest-rerunfailures pytest-timeout pytest-runner'
+            absent calls python3-mypy
+            absent calls python3-pytest
+            # FreeBSD base has no locale archive to generate.
+            absent calls 'locale-gen'
+            absent stdout 'Enable the UTF-8 locale in the locale list'
+            absent calls 'apt-get'
+            absent calls 'dpkg'
+            absent calls dnf
+            absent calls zypper
+            absent calls pacman
+            absent calls apk
+            absent calls rpm
+            absent calls 'add-apt-repository'
+            absent calls 'ros2-apt-source'
+            absent calls 'ros2-release'
+            absent calls 'ros-dev-tools'
+            absent calls 'build-essential'
+            absent calls "ros-$distro-desktop"
+            absent calls 'vcs import'
+            absent calls 'colcon build'
+            [[ -f $HOME/cache-updated ]]
+            pass "FreeBSD source setup: $shell / $arch / $distro"
+        done
+    done
+    for distro in humble jazzy; do
+        reset "KERNEL=FreeBSD"
+        printf 'ID=freebsd\nVERSION_ID=15.1\n' > "$root/os-release"
+        run 3 "$shell" "$root/setup.sh" --yes --distro "$distro"
+        contains stderr 'ERROR E_DISTRO:'
+        absent calls pkg
+        pass "FreeBSD rejects an unsupported distribution: $shell / $distro"
+    done
+    for version in 13.4 14.4 15.2 16.0; do
+        reset "KERNEL=FreeBSD"
+        printf 'ID=freebsd\nVERSION_ID=%s\n' "$version" > "$root/os-release"
+        run 3 "$shell" "$root/setup.sh" --yes --distro lyrical
+        contains stderr 'ERROR E_OS:'
+        absent calls pkg
+        pass "FreeBSD rejects an unsupported release: $shell / $version"
+    done
+    # A patch version stays on the 15.1 row through the prefix match.
+    reset "KERNEL=FreeBSD"
+    printf 'ID=freebsd\nVERSION_ID=15.1.2\n' > "$root/os-release"
+    run 0 "$shell" "$root/setup.sh" --yes --distro lyrical
+    contains stdout 'Detected: FreeBSD 15.1 (experimental) / amd64'
+    pass "FreeBSD patch version matches the prefix row: $shell"
     # The coverage report is a report: a key rosdep cannot resolve must be named
     # without changing what setup installs, and a rosdep failure must not stop setup.
     reset 'DB_DROP=python3-pytest-timeout'
@@ -726,7 +806,7 @@ for os_id in gentoo nixos slackware; do
     printf 'ID=%s\nVERSION_ID=1\nVERSION_CODENAME=release\n' "$os_id" > "$root/os-release"
     run 3 sh "$root/setup.sh" --yes
     contains stderr 'ERROR E_OS:'
-    contains stderr 'supports Ubuntu LTS, Debian, Fedora, openSUSE, Arch Linux, and Alpine Linux for source builds'
+    contains stderr 'supports Ubuntu LTS, Debian, Fedora, openSUSE, Arch Linux, Alpine Linux, and FreeBSD for source builds'
     absent calls dnf
     absent calls apt-get
     pass "rosdep-known distribution rejected for source builds: $os_id"
