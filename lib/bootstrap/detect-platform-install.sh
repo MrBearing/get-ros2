@@ -5,7 +5,7 @@ detect_platform() {
         Darwin)
             die E_OS 'Automatic installation on macOS is not supported. Follow the official source build instructions: https://docs.ros.org/en/rolling/Installation/Alternatives/macOS-Development-Setup.html' 3 ;;
         MINGW*|MSYS*|CYGWIN*|Windows*)
-            die E_OS 'On Windows, install Ubuntu 22.04, 24.04, or 26.04 on WSL 2 and run this script inside Ubuntu. For native Windows 11, the official ROS 2 installation uses pixi with conda-forge packages: binary install https://docs.ros.org/en/rolling/Installation/Windows-Install-Binary.html, source build https://docs.ros.org/en/rolling/Installation/Alternatives/Windows-Development-Setup.html' 3 ;;
+            die E_OS 'On Windows, install Ubuntu 22.04, 24.04, or 26.04 on WSL 2 and run this script inside Ubuntu. For native Windows 11, the official ROS 2 installation uses pixi with conda-forge packages: binary install https://docs.ros.org/en/rolling/Installation/Windows-Install-Binary.html, source build https://docs.ros.org/en/rolling/Installation/Alternatives/Windows-Development-Setup.html, automated binary install https://get-ros2.com/setup-windows.ps1' 3 ;;
         *) die E_OS "Unsupported operating system: $KERNEL. See https://docs.ros.org/en/rolling/Installation.html" 3 ;;
     esac
     [ -r /etc/os-release ] || die E_OS 'Cannot detect the Linux distribution because /etc/os-release is missing or unreadable.' 3

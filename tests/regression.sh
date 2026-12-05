@@ -418,8 +418,9 @@ reset "MOCK_KERNEL=MINGW64_NT"
 run 3 /bin/sh "$root/install.sh" --yes
 contains stderr 'pixi'
 contains stderr 'Windows-Install-Binary.html'
+contains stderr 'setup-windows.ps1'
 read_only
-pass "Windows rejection names the official pixi procedure"
+pass "Windows rejection names the official pixi procedure and setup-windows.ps1"
 for arch in armhf i386; do
     reset "MOCK_ARCH=$arch"
     run 3 /bin/sh "$root/install.sh" --yes

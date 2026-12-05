@@ -796,6 +796,15 @@ for spec in 'KERNEL=Darwin' 'ARCH=armhf'; do
     absent calls apt-get
     pass "unsupported $spec"
 done
+# The source installer's native Windows rejection must name the official pixi
+# procedure and this project's PowerShell helper, mirroring install.sh.
+reset 'KERNEL=MINGW64_NT'
+run 3 sh "$root/setup.sh" --yes
+contains stderr 'pixi'
+contains stderr 'Windows-Install-Binary.html'
+contains stderr 'setup-windows.ps1'
+absent calls apt-get
+pass 'Windows rejection names the pixi procedure and setup-windows.ps1'
 reset
 sed -i s/ubuntu/linuxmint/ "$root/os-release"
 run 3 sh "$root/setup.sh" --yes
