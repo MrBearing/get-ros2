@@ -14,9 +14,15 @@ cat > "$sandbox/original/install.sh" <<'INSTALLER'
 printf 'executed\n' >> "$TEST_EXECUTED"
 INSTALLER
 cp "$sandbox/original/install.sh" "$sandbox/original/setup-source.sh"
-for script in install.sh setup-source.sh; do
+cp "$sandbox/original/install.sh" "$sandbox/original/setup-windows.ps1"
+for script in install.sh setup-source.sh setup-windows.ps1; do
     (cd "$sandbox/original" && sha256sum "$script" > "$script.sha256")
 done
+cat > "$sandbox/bin/powershell.exe" <<'MOCK'
+#!/bin/sh
+# Stand-in for Windows PowerShell: record the execution instead of parsing.
+printf 'executed\n' >> "$TEST_EXECUTED"
+MOCK
 cat > "$sandbox/bin/mktemp" <<'MOCK'
 #!/bin/sh
 [ "$SCENARIO" != directory_failure ] || exit 1
@@ -30,8 +36,8 @@ url=$6
 [[ $7 == -o ]] || exit 99
 destination=$8
 case "$SOURCE" in
-    pages|site|source-pages) prefix=https://get-ros2.com ;;
-    release|source-release) prefix=https://github.com/MrBearing/get-ros2/releases/download/v1.2.3 ;;
+    pages|site|source-pages|windows-pages) prefix=https://get-ros2.com ;;
+    release|source-release|windows-release) prefix=https://github.com/MrBearing/get-ros2/releases/download/v1.2.3 ;;
     *) exit 99 ;;
 esac
 [[ $url == "$prefix/$destination" ]] || exit 99
@@ -54,12 +60,15 @@ fi
 MOCK
 chmod +x "$sandbox/bin/"*
 count=0
-for source in pages release site source-pages source-release; do
+for source in pages release site source-pages source-release windows-pages windows-release; do
     script=install.sh
     document=$directory/../README.md
     name=$source
     if [[ $source == source-* ]]; then
         script=setup-source.sh
+    fi
+    if [[ $source == windows-* ]]; then
+        script=setup-windows.ps1
     fi
     if [[ $source == site ]]; then
         # Decode the HTML text shown and copied by the page without changing its shell code.

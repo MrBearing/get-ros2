@@ -12,9 +12,12 @@ fi
 if [[ -f "$source_directory/setup-source.sh" ]]; then
     cp "$source_directory/setup-source.sh" "$output_directory/"
 fi
+if [[ -f "$source_directory/setup-windows.ps1" ]]; then
+    cp "$source_directory/setup-windows.ps1" "$output_directory/"
+fi
 touch "$output_directory/.nojekyll"
 cd "$output_directory"
-for script in install.sh setup-source.sh; do
+for script in install.sh setup-source.sh setup-windows.ps1; do
     if [[ -f $script ]]; then
         sha256sum "$script" > "$script.sha256"
         sha256sum --check --strict "$script.sha256"

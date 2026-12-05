@@ -126,7 +126,7 @@ Alpine Linux 3.25 is an **experimental source-build target** for the same reason
 
 FreeBSD 15.1 is an **experimental source-build target** for the same reason: the official ROS 2 repository publishes no FreeBSD packages, so `install.sh` refuses FreeBSD and every ROS 2 package is built from source. The setup script installs the FreeBSD development tools with `pkg` and the ROS 2 developer tools with `pip`, which it bootstraps from the interpreter with `python3 -m ensurepip` because FreeBSD publishes no distribution-wide pip package, and it takes the type checker `mypy` from the ports collection because its Rust-backed `ast-serialize` dependency has no FreeBSD wheel; it skips locale generation, because the base system ships every UTF-8 locale and no locale generator. `rosdep` supports FreeBSD through `pkg`, but the [rosdistro](https://github.com/ros/rosdistro) rosdep database lists no FreeBSD entries for keys the ROS 2 packages require, such as `python3-osrf-pycommon`, `python3-types-pyyaml`, `clang`, `acl`, and `nlohmann-json-dev`, so `rosdep install` stops before compilation. GitHub hosts no FreeBSD runner and FreeBSD binaries cannot execute on the Linux kernel, so CI exercises the FreeBSD code path with the mock `pkg` database on Ubuntu; end-to-end runs use the official FreeBSD cloudinit images under QEMU.
 
-On Windows, run the script inside a supported Ubuntu installation on WSL 2. For native Windows 11, ROS 2 is published as a [pixi](https://pixi.sh)-based [binary install](https://docs.ros.org/en/rolling/Installation/Windows-Install-Binary.html) or [source build](https://docs.ros.org/en/rolling/Installation/Alternatives/Windows-Development-Setup.html) using conda-forge packages instead of the ROS 2 apt/rpm repositories. The installer detects and stops on native Windows, macOS, unsupported Linux distributions, Ubuntu derivatives, and 32-bit environments, and points to supported environments or the [official installation instructions](https://docs.ros.org/en/rolling/Installation.html). It does not reuse Ubuntu repositories on unverified operating systems.
+On Windows, run the script inside a supported Ubuntu installation on WSL 2. For native Windows 11, ROS 2 is published as a [pixi](https://pixi.sh)-based [binary install](https://docs.ros.org/en/rolling/Installation/Windows-Install-Binary.html) or [source build](https://docs.ros.org/en/rolling/Installation/Alternatives/Windows-Development-Setup.html) using conda-forge packages instead of the ROS 2 apt/rpm repositories. [setup-windows.ps1](https://get-ros2.com/setup-windows.ps1) automates that official binary procedure: it resolves the ros2/ros2 release archive for your distribution, verifies its SHA-256 against the digest GitHub publishes for the asset, extracts it to a short path, and runs the official `pixi install` and preinstall steps. It is the same UNOFFICIAL / WITHOUT WARRANTY project and never installs pixi or Visual Studio Build Tools for you. The installer detects and stops on native Windows, macOS, unsupported Linux distributions, Ubuntu derivatives, and 32-bit environments, and points to supported environments or the [official installation instructions](https://docs.ros.org/en/rolling/Installation.html). It does not reuse Ubuntu repositories on unverified operating systems.
 
 Other distributions that `rosdep` knows about, such as Gentoo, Slackware, and NixOS, are not supported: the official ROS 2 package repository publishes no archives for them, and none of them is a ROS 2 release platform in [REP-2000](https://www.ros.org/reps/rep-2000.html). Build ROS 2 from source on those systems, and report the gaps to the [rosdistro](https://github.com/ros/rosdistro) maintainers.
 
@@ -309,6 +309,50 @@ Success prints `setup-source.sh: OK`. A failed check stops setup; obtain a match
 
 The verified commands above use the script's default distribution. For stable source setup, pass the matching option when executing the verified file, for example `sh ./setup-source.sh --distro jazzy` on Ubuntu 24.04. Older published releases may still select a stable distribution automatically or reject Rolling; check the downloaded script's `--help` output.
 
+### Verify the Windows installer
+
+[setup-windows.ps1](https://get-ros2.com/setup-windows.ps1) automates the official pixi-based Windows binary install described in [Supported environments](#supported-environments). Run it from a shell with `curl`, `sha256sum`, and `powershell.exe` (for example, Git Bash on Windows). The command below plans the install with `-DryRun` so nothing is downloaded or written until you rerun without it.
+
+#### Website version
+
+<!-- BEGIN verify-windows-pages -->
+```sh
+(
+  download_dir=$(mktemp -d) &&
+  cd "$download_dir" &&
+  curl -fsSL --proto '=https' --proto-redir '=https' \
+    https://get-ros2.com/setup-windows.ps1 -o setup-windows.ps1 &&
+  curl -fsSL --proto '=https' --proto-redir '=https' \
+    https://get-ros2.com/setup-windows.ps1.sha256 -o setup-windows.ps1.sha256 &&
+  sha256sum --check --strict setup-windows.ps1.sha256 &&
+  powershell.exe -ExecutionPolicy Bypass -File ./setup-windows.ps1 -DryRun
+)
+```
+<!-- END verify-windows-pages -->
+
+#### Specific release
+
+Replace `vX.Y.Z` with a release tag whose Assets include the Windows installer. Older releases may provide only the POSIX scripts.
+
+<!-- BEGIN verify-windows-release -->
+```sh
+(
+  release_tag='vX.Y.Z'
+  release_url="https://github.com/MrBearing/get-ros2/releases/download/$release_tag"
+  download_dir=$(mktemp -d) &&
+  cd "$download_dir" &&
+  curl -fsSL --proto '=https' --proto-redir '=https' \
+    "$release_url/setup-windows.ps1" -o setup-windows.ps1 &&
+  curl -fsSL --proto '=https' --proto-redir '=https' \
+    "$release_url/setup-windows.ps1.sha256" -o setup-windows.ps1.sha256 &&
+  sha256sum --check --strict setup-windows.ps1.sha256 &&
+  powershell.exe -ExecutionPolicy Bypass -File ./setup-windows.ps1 -DryRun
+)
+```
+<!-- END verify-windows-release -->
+
+Success prints `setup-windows.ps1: OK` from the checksum check. `setup-windows.ps1` also verifies the SHA-256 of the official ROS 2 archive it downloads against the digest GitHub publishes for that release asset, so both this download check and the archive check must pass before anything is installed.
+
 ### Build after setup
 
 Follow the distribution-specific commands printed by the script in a **fresh shell without an existing ROS installation sourced**, including automatic sourcing in `.bashrc`. Use a new workspace as your normal user. Setup does not change your login locale, so activate the generated UTF-8 locale in every build shell:
@@ -425,6 +469,13 @@ against reality, failing with the exact flip instruction once upstream seeds
 `tests/alpine-rosdep-keys.sh` tracks why the Alpine source-build job is parked: it reads the
 rosdep databases and reports which demo dependency closure keys still lack an `alpine:`
 entry, failing with the instruction to restore the job once the last entry lands upstream.
+
+`setup-windows.ps1` is different from the generated POSIX scripts: it is committed source,
+published unchanged, and it automates the official pixi-based Windows binary install rather
+than replacing it. It resolves the ros2/ros2 release archive through the GitHub API and
+verifies the archive against the digest GitHub publishes for that asset. `tests/windows-pixi.sh`
+parses it with PowerShell 7 and exercises asset resolution and the download/verify/extract
+pipeline against fabricated archives (mock mode); it skips without pwsh or api.github.com.
 
 The RHEL family checks are matrix-driven: `.github/scripts/rhel-matrix.sh` reads
 `data/platforms.toml` and prints the JSON matrix that `ci-rhel.yml` and `published-rhel.yml`

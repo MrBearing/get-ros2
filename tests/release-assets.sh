@@ -55,7 +55,7 @@ done
 metadata() {
     local name=$1 id=11 state=uploaded size
     size=$(wc -c < "$TEST_SERVER/$name")
-    case "$name" in install.sh.sha256) id=12 ;; setup-source.sh) id=13 ;; setup-source.sh.sha256) id=14 ;; esac
+    case "$name" in install.sh.sha256) id=12 ;; setup-source.sh) id=13 ;; setup-source.sh.sha256) id=14 ;; setup-windows.ps1) id=15 ;; setup-windows.ps1.sha256) id=16 ;; esac
     [[ $SCENARIO != invalid_metadata ]] || state=starter
     [[ ! -f $TEST_SERVER/$name.starter ]] || state=starter
     jq -n --arg name "$name" --arg state "$state" --argjson id "$id" --argjson size "$size" \
@@ -67,6 +67,8 @@ if [[ $method == DELETE ]]; then
         "repos/$REPOSITORY/releases/assets/12") name=install.sh.sha256 ;;
         "repos/$REPOSITORY/releases/assets/13") name=setup-source.sh ;;
         "repos/$REPOSITORY/releases/assets/14") name=setup-source.sh.sha256 ;;
+        "repos/$REPOSITORY/releases/assets/15") name=setup-windows.ps1 ;;
+        "repos/$REPOSITORY/releases/assets/16") name=setup-windows.ps1.sha256 ;;
         *) exit 99 ;;
     esac
     [[ -f $TEST_SERVER/$name.starter && ! -s $TEST_SERVER/$name ]] || exit 99
@@ -78,7 +80,7 @@ fi
 if [[ $method == POST ]]; then
     [[ $content_type == octet-stream && -f $input ]] || exit 99
     name=${endpoint##*name=}
-    case "$name" in install.sh|install.sh.sha256|setup-source.sh|setup-source.sh.sha256) ;; *) exit 99 ;; esac
+    case "$name" in install.sh|install.sh.sha256|setup-source.sh|setup-source.sh.sha256|setup-windows.ps1|setup-windows.ps1.sha256) ;; *) exit 99 ;; esac
     [[ $endpoint == "https://uploads.github.com/repos/$REPOSITORY/releases/101/assets?name=$name" ]] || exit 99
     printf '%s\n' "$name" >> "$TEST_UPLOADS"
     [[ $SCENARIO != upload_failure ]] || exit 1
@@ -117,7 +119,7 @@ case "$endpoint" in
         if [[ -f $TEST_SERVER/install.sh ]]; then first=$(metadata install.sh | jq '[.]'); fi
         if [[ -f $TEST_SERVER/install.sh.sha256 ]]; then second=$(metadata install.sh.sha256 | jq '[.]'); fi
         if [[ $SCENARIO == duplicate_asset ]]; then first=$(jq '. + .' <<< "$first"); fi
-        for name in setup-source.sh setup-source.sh.sha256; do
+        for name in setup-source.sh setup-source.sh.sha256 setup-windows.ps1 setup-windows.ps1.sha256; do
             if [[ -f $TEST_SERVER/$name ]]; then
                 second=$(jq --argjson asset "$(metadata "$name")" '. + [$asset]' <<< "$second")
             fi
@@ -125,11 +127,11 @@ case "$endpoint" in
         # Keep the checksum on a separate page to verify pagination.
         jq -n --argjson first "$first" --argjson second "$second" '[$first, $second]'
         ;;
-    "repos/$REPOSITORY/releases/assets/11"|"repos/$REPOSITORY/releases/assets/12"|"repos/$REPOSITORY/releases/assets/13"|"repos/$REPOSITORY/releases/assets/14")
+    "repos/$REPOSITORY/releases/assets/11"|"repos/$REPOSITORY/releases/assets/12"|"repos/$REPOSITORY/releases/assets/13"|"repos/$REPOSITORY/releases/assets/14"|"repos/$REPOSITORY/releases/assets/15"|"repos/$REPOSITORY/releases/assets/16")
         [[ $accept == octet-stream ]] || exit 99
         [[ $SCENARIO != download_api_failure ]] || exit 1
         name=install.sh
-        case "$endpoint" in */12) name=install.sh.sha256 ;; */13) name=setup-source.sh ;; */14) name=setup-source.sh.sha256 ;; esac
+        case "$endpoint" in */12) name=install.sh.sha256 ;; */13) name=setup-source.sh ;; */14) name=setup-source.sh.sha256 ;; */15) name=setup-windows.ps1 ;; */16) name=setup-windows.ps1.sha256 ;; esac
         cat "$TEST_SERVER/$name"
         ;;
     *) printf 'Unexpected API request: %s\n' "$endpoint" >&2; exit 99 ;;
@@ -150,7 +152,7 @@ run_case() {
         exit 1
     fi
     if [[ $expected == 0 ]]; then
-        for name in install.sh install.sh.sha256 setup-source.sh setup-source.sh.sha256; do
+        for name in install.sh install.sh.sha256 setup-source.sh setup-source.sh.sha256 setup-windows.ps1 setup-windows.ps1.sha256; do
             if [[ -f $sandbox/site\ files/$name ]]; then cmp "$sandbox/site files/$name" "$TEST_SERVER/$name"; fi
         done
         grep -Fq 'Verified release assets' "$sandbox/stdout"
@@ -234,4 +236,25 @@ clear_assets
 rm -- "$sandbox/site files/setup-source.sh" "$sandbox/site files/setup-source.sh.sha256"
 printf 'bad manifest\n' > "$sandbox/site files/install.sh.sha256"
 run_case invalid_local_checksum 1 0 'local checksum must match'
+# A release that also ships the Windows pixi installer publishes six assets.
+clear_assets
+rm -- "$sandbox/site files/install.sh.sha256"
+(cd "$sandbox/site files" && sha256sum install.sh > install.sh.sha256)
+cp "$directory/../setup-source.sh" "$sandbox/source files/"
+cp "$directory/../setup-windows.ps1" "$sandbox/source files/"
+bash "$scripts/prepare-release.sh" "$sandbox/source files" "$sandbox/windows site" > "$sandbox/windows-preparation.log"
+for name in setup-source.sh setup-source.sh.sha256 setup-windows.ps1 setup-windows.ps1.sha256; do
+    cp "$sandbox/windows site/$name" "$sandbox/site files/"
+done
+cmp "$directory/../setup-windows.ps1" "$sandbox/site files/setup-windows.ps1"
+grep -Fxq 'setup-windows.ps1: OK' "$sandbox/windows-preparation.log"
+run_case three_scripts 0 6
+run_case three_scripts_retry 0 0
+clear_assets
+touch "$TEST_SERVER/setup-windows.ps1" "$TEST_SERVER/setup-windows.ps1.starter"
+run_case windows_starter_retry 0 6 '' 1
+clear_assets
+cp "$sandbox/site files/setup-windows.ps1.sha256" "$TEST_SERVER/setup-windows.ps1.sha256"
+printf 'changed\n' >> "$TEST_SERVER/setup-windows.ps1.sha256"
+run_case windows_checksum_conflict 1 0 'setup-windows.ps1.sha256 differs'
 printf 'Passed %s release asset publication cases and preparation checks\n' "$count"

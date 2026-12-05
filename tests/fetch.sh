@@ -2,8 +2,11 @@
 # Test download failure handling without depending on a live endpoint.
 set -euo pipefail
 directory=$(cd -- "$(dirname -- "$0")" && pwd)
-installer=$(realpath "${1:-install.sh}")
 script=${2:-install.sh}
+case "$script" in
+    setup-windows.ps1) installer=$(realpath "$directory/../setup-windows.ps1") ;;
+    *) installer=$(realpath "${1:-install.sh}") ;;
+esac
 sandbox=$(mktemp -d /tmp/get-ros2-fetch.XXXXXXXX)
 trap 'rm -rf -- "$sandbox"' EXIT
 mkdir "$sandbox/bin"
@@ -51,7 +54,7 @@ status=0
 PATH="$sandbox/bin:$PATH" bash "$directory/fetch-installer.sh" "$sandbox/fetched.sh" invalid.sh \
     > "$sandbox/stdout" 2> "$sandbox/stderr" || status=$?
 [[ $status == 2 ]]
-grep -Fxq 'Unsupported script name: invalid.sh. Allowed: install.sh, setup-source.sh.' "$sandbox/stderr"
+grep -Fxq 'Unsupported script name: invalid.sh. Allowed: install.sh, setup-source.sh, setup-windows.ps1.' "$sandbox/stderr"
 count=$((count + 1))
 printf 'ok %s - download handling: unsupported script\n' "$count"
 printf 'Passed %s download handling cases\n' "$count"

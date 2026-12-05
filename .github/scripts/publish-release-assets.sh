@@ -9,6 +9,9 @@ scripts=(install.sh)
 if [[ -e $site_directory/setup-source.sh || -e $site_directory/setup-source.sh.sha256 ]]; then
     scripts+=(setup-source.sh)
 fi
+if [[ -e $site_directory/setup-windows.ps1 || -e $site_directory/setup-windows.ps1.sha256 ]]; then
+    scripts+=(setup-windows.ps1)
+fi
 names=()
 checksums=()
 for script in "${scripts[@]}"; do
