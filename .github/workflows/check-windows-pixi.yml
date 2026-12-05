@@ -1,0 +1,42 @@
+name: Check Windows pixi installer
+
+# setup-windows.ps1 automates the official pixi-based Windows binary install
+# (issue #16). GitHub has no cheap always-on Windows coverage need here: the
+# suite runs on ubuntu with PowerShell 7, resolving the real ros2/ros2 release
+# assets and digests (mock mode), and exercises download, SHA-256 mismatch,
+# extraction flattening, and confirmation handling against fabricated
+# archives. Weekly + on changes; the suite skips honestly without pwsh or
+# api.github.com access. GITHUB_TOKEN raises the API rate limit when present.
+on:
+  schedule:
+    - cron: '23 6 * * 1'
+  push:
+    paths:
+      - setup-windows.ps1
+      - tests/windows-pixi.sh
+      - .github/workflows/check-windows-pixi.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install PowerShell 7
+        run: |
+          set -eu
+          curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | sudo gpg --dearmor -o /etc/apt/keyrings/microsoft-prod.gpg
+          echo 'deb [arch=amd64 signed-by=/etc/apt/keyrings/microsoft-prod.gpg] https://packages.microsoft.com/ubuntu/22.04/prod jammy main' | sudo tee /etc/apt/sources.list.d/microsoft-prod.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends powershell
+          pwsh --version
+      - name: Validate setup-windows.ps1
+        run: bash tests/windows-pixi.sh
