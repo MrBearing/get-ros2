@@ -45,7 +45,7 @@ jobs:
           INSTALLER_SOURCE: ${{ inputs.source }}
           SOURCE_BUILD_DISTRO: ${{ inputs.distro }}
         run: |
-          case "$ALPINE_RELEASE" in 3.24) ;; *) exit 1 ;; esac
+          case "$ALPINE_RELEASE" in 3.25) ;; *) exit 1 ;; esac
           case "$INSTALLER_SOURCE" in repository|published) ;; *) exit 1 ;; esac
           case "$SOURCE_BUILD_DISTRO" in ''|lyrical|rolling) ;; *) exit 1 ;; esac
       - name: Generate the scripts from data/ and lib/
@@ -64,7 +64,7 @@ jobs:
           docker run --rm --init --dns 1.1.1.1 --dns 8.8.8.8 \
             -v "$PWD:/workspace:ro" -v "$PWD/_ci:/artifacts" -w /workspace \
             -e ALPINE_RELEASE -e INSTALLER_SOURCE \
-            "alpine:3.24" sh -eu /workspace/.github/scripts/alpine-check.sh
+            "alpine:3.25" sh -eu /workspace/.github/scripts/alpine-check.sh
       - name: Preserve the exact tested source script
         uses: actions/upload-artifact@v7
         with:
@@ -73,10 +73,10 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # No source-build job: rosdistro's rosdep database has Alpine entries for 428 keys
+  # No source-build job: rosdistro's rosdep database has Alpine entries for 429 keys
   # but none for python3-flake8-quotes, python3-osrf-pycommon, python3-pytest-timeout,
   # python3-typing-extensions, python3-types-pyyaml, clang, liblttng-ust-dev,
   # pybind11-dev, acl, benchmark, and nlohmann-json-dev, all of which the demo
   # dependency closure requires. rosdep install therefore stops before compilation.
   # tests/alpine-rosdep-keys.sh tracks those keys weekly and fails once all resolve;
-  # the driver, cache keys, and container image are already wired for alpine:3.24.
+  # the driver, cache keys, and container image are already wired for alpine:3.25.

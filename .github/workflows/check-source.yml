@@ -87,7 +87,7 @@ jobs:
             :::tumbleweed:) ;;
             :::16.1:) ;;
             ::::arch) ;;
-            :::::3.24) ;;
+            :::::3.25) ;;
             *) exit 1 ;;
           esac
           mkdir -p _ci/source-input

@@ -31,7 +31,7 @@ Supported: Ubuntu 26.04 → Rolling (default) or Lyrical
            openSUSE Tumbleweed (experimental) → Rolling (default) or Lyrical
            openSUSE Leap 16.1 (experimental) → Lyrical (explicit --distro or GET_ROS2_DISTRO required)
            Arch Linux (experimental) → Rolling (default) or Lyrical
-           Alpine Linux 3.24 (experimental) → Rolling (default) or Lyrical
+           Alpine Linux 3.25 (experimental) → Rolling (default) or Lyrical
            FreeBSD 15.1 (experimental) → Rolling (default) or Lyrical
 Debian, Fedora, openSUSE, Arch Linux, Alpine Linux, and FreeBSD targets are source-only: the
 official ROS 2 repository publishes no Debian, Fedora, openSUSE, Arch Linux, Alpine Linux,

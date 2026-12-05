@@ -1,6 +1,6 @@
 # The rosdep coverage report. rosdep resolves a rosdep key to a package of the
 # target OS, and rosdistro publishes those entries per OS. Coverage is uneven:
-# rosdistro lists 428 keys for Alpine against more than 2000 for Ubuntu, so a key
+# rosdistro lists 429 keys for Alpine against more than 2000 for Ubuntu, so a key
 # setup installs by name can be one rosdep has no entry for. That is invisible
 # until a workspace's "rosdep install" stops on it, which is exactly how the
 # Alpine source build ends today.

@@ -17,5 +17,5 @@ jobs:
   check:
     uses: ./.github/workflows/check-alpine.yml
     with:
-      alpine: '3.24'
+      alpine: '3.25'
       source: repository

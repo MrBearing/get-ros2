@@ -233,7 +233,7 @@ contains stderr 'ERROR E_DISTRO:'
 read_only
 pass 'incompatible ROS distribution on RHEL'
 
-for spec in '12 bookworm debian' '43 43 fedora' '20260101 20260101 opensuse-tumbleweed' '20261130.0.633059 20261130.0.633059 arch' '3.24.4 3.24.4 alpine'; do
+for spec in '12 bookworm debian' '43 43 fedora' '20260101 20260101 opensuse-tumbleweed' '20261130.0.633059 20261130.0.633059 arch' '3.25.0 3.25.0 alpine'; do
     reset
     read -r version codename os_id <<< "$spec"
     set_os "$version" "$codename" "$os_id"
@@ -292,7 +292,7 @@ pass 'Arch Linux has no binary packages in any distribution'
 # Alpine Linux has no official ROS 2 repository at all, so the binary installer must
 # point at the source setup script instead of a repository.
 reset
-set_os 3.24.4 3.24.4 alpine
+set_os 3.25.0 3.25.0 alpine
 run 3 /bin/sh "$root/install.sh" --yes --distro lyrical
 contains stderr 'ERROR E_OS:'
 contains stderr 'publishes no Alpine Linux packages at all'

@@ -497,9 +497,9 @@ for shell in "${shells[@]}"; do
     for distro in rolling lyrical; do
         for arch in x86_64 aarch64; do
             reset "ARCH=$arch"
-            printf 'ID=alpine\nVERSION_ID=3.24.4\n' > "$root/os-release"
+            printf 'ID=alpine\nVERSION_ID=3.25.0\n' > "$root/os-release"
             run 0 "$shell" "$root/setup.sh" --yes --distro "$distro"
-            contains stdout "Detected: Alpine Linux 3.24 (experimental) / $arch"
+            contains stdout "Detected: Alpine Linux 3.25 (experimental) / $arch"
             contains calls 'apk update --no-cache'
             contains calls 'apk add --no-cache --quiet ca-certificates curl build-base cmake git make patch wget python3 python3-dev py3-pip'
             contains calls 'python3 -m pip install --quiet --no-input --break-system-packages'
@@ -509,8 +509,8 @@ for shell in "${shells[@]}"; do
             contains stdout "ROS 2 $distro source-build environment setup completed."
             # rosdep keys Alpine by the two-component version, not the patch version.
             tool_count=$(pip_tool_count_for "$distro")
-            contains calls 'rosdep db --os=alpine:3.24'
-            contains stdout "rosdep coverage for alpine:3.24: $tool_count of $tool_count development tool keys resolve."
+            contains calls 'rosdep db --os=alpine:3.25'
+            contains stdout "rosdep coverage for alpine:3.25: $tool_count of $tool_count development tool keys resolve."
             report_is_read_only
             contains stdout "https://raw.githubusercontent.com/ros2/ros2/$distro/ros2.repos"
             # PyPI names replace the distribution packages Alpine does not publish.
@@ -540,13 +540,21 @@ for shell in "${shells[@]}"; do
     done
     for distro in humble jazzy; do
         reset
-        printf 'ID=alpine\nVERSION_ID=3.24.4\n' > "$root/os-release"
+        printf 'ID=alpine\nVERSION_ID=3.25.0\n' > "$root/os-release"
         run 3 "$shell" "$root/setup.sh" --yes --distro "$distro"
         contains stderr 'ERROR E_DISTRO:'
         absent calls apk
         pass "Alpine Linux rejects an unsupported distribution: $shell / $distro"
     done
-    for version in 3.20 3.21 3.22 3.23 3.25 3.25.0_alpha20261128; do
+    # 3.24 was the supported release until Alpine Linux 3.25 replaced it.
+    reset
+    printf 'ID=alpine\nVERSION_ID=3.24.4\n' > "$root/os-release"
+    run 3 "$shell" "$root/setup.sh" --yes --distro lyrical
+    contains stderr 'ERROR E_OS:'
+    contains stderr 'Alpine Linux 3.24 is no longer the supported Alpine Linux release'
+    absent calls apk
+    pass "Alpine Linux 3.24 is rejected as end of life: $shell"
+    for version in 3.20 3.21 3.22 3.23 3.26 3.26.0_alpha20261201; do
         reset
         printf 'ID=alpine\nVERSION_ID=%s\n' "$version" > "$root/os-release"
         run 3 "$shell" "$root/setup.sh" --yes --distro lyrical
@@ -647,10 +655,10 @@ for shell in "${shells[@]}"; do
     report_is_read_only
     pass "coverage report names an uncovered key: $shell"
     reset 'DB_DROP=python3-pytest-timeout' 'DB_FAIL=0'
-    printf 'ID=alpine\nVERSION_ID=3.24.4\n' > "$root/os-release"
+    printf 'ID=alpine\nVERSION_ID=3.25.0\n' > "$root/os-release"
     run 0 "$shell" "$root/setup.sh" --yes
-    contains stdout 'rosdep coverage for alpine:3.24: 3 of 4 development tool keys resolve.'
-    contains stdout 'rosdep has no entry for these setup tool keys on alpine:3.24: python3-pytest-timeout.'
+    contains stdout 'rosdep coverage for alpine:3.25: 3 of 4 development tool keys resolve.'
+    contains stdout 'rosdep has no entry for these setup tool keys on alpine:3.25: python3-pytest-timeout.'
     contains calls 'pip install --quiet --no-input --break-system-packages --root-user-action=ignore'
     contains stdout 'ROS 2 rolling source-build environment setup completed.'
     report_is_read_only

@@ -31,9 +31,9 @@ case "${ID:?Unsupported container image:} $VERSION_ID:${SOURCE_BUILD_DISTRO:-}" 
     opensuse-leap\ 16.1:|opensuse-leap\ 16.1:lyrical) distro=lyrical ;;
     # Arch Linux reports its image build date as VERSION_ID, so only its id identifies it.
     arch\ *) distro=${SOURCE_BUILD_DISTRO:-rolling} ;;
-    # Alpine Linux reports a patch version, so the row matches the 3.24 prefix.
-    alpine\ 3.24*:) distro=rolling ;;
-    alpine\ 3.24*:lyrical|alpine\ 3.24*:rolling) distro=$SOURCE_BUILD_DISTRO ;;
+    # Alpine Linux reports a patch version, so the row matches the 3.25 prefix.
+    alpine\ 3.25*:) distro=rolling ;;
+    alpine\ 3.25*:lyrical|alpine\ 3.25*:rolling) distro=$SOURCE_BUILD_DISTRO ;;
     *) echo 'Unsupported OS/source distribution combination.' >&2; exit 2 ;;
 esac
 setup_args=(--yes --distro "$distro")

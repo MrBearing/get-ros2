@@ -270,25 +270,30 @@ for shell in "${shells[@]}"; do
             run 3 "$script" GET_ROS2_DISTRO=humble -- --dry-run
             contains stderr 'ERROR E_DISTRO:'
             pass "Arch Linux-incompatible environment distro rejected: $shell / $script"
-            # Alpine Linux reports a patch version, so the row matches the 3.24 prefix.
+            # Alpine Linux reports a patch version, so the row matches the 3.25 prefix.
             for distro in lyrical rolling; do
-                set_os_alpine 3.24.4
+                set_os_alpine 3.25.0
                 for TEST_ENV_ARCH in amd64 arm64; do
                     run 0 "$script" "GET_ROS2_DISTRO=$distro" -- --dry-run
                     selected "$script" "$distro"
-                    contains stdout 'Detected: Alpine Linux 3.24 (experimental)'
+                    contains stdout 'Detected: Alpine Linux 3.25 (experimental)'
                     pass "Alpine Linux environment selection: $shell / $script / $TEST_ENV_ARCH / $distro"
                 done
             done
-            set_os_alpine 3.24
+            set_os_alpine 3.25
             run 0 "$script" -- --dry-run
             selected "$script" rolling
             pass "Alpine Linux default environment uses Rolling: $shell / $script"
-            set_os_alpine 3.24.4
+            set_os_alpine 3.25.0
             run 3 "$script" GET_ROS2_DISTRO=humble -- --dry-run
             contains stderr 'ERROR E_DISTRO:'
             pass "Alpine Linux-incompatible environment distro rejected: $shell / $script"
-            for version in 3.20 3.25 edge; do
+            set_os_alpine 3.24.4
+            run 3 "$script" GET_ROS2_DISTRO=lyrical -- --dry-run
+            contains stderr 'ERROR E_OS:'
+            contains stderr 'Alpine Linux 3.24 is no longer the supported Alpine Linux release'
+            pass "retired Alpine release rejected by environment: $shell / $script / 3.24"
+            for version in 3.20 3.26 edge; do
                 set_os_alpine "$version"
                 run 3 "$script" GET_ROS2_DISTRO=lyrical -- --dry-run
                 contains stderr 'ERROR E_OS:'

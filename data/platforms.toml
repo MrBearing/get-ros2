@@ -13,7 +13,7 @@
 #                              Tumbleweed reports a snapshot date there, and Arch
 #                              Linux reports a build date)
 #                 prefix    -> $VERSION_ID starts with the release followed by a
-#                              dot (Alpine reports a patch version, "3.24.4")
+#                              dot (Alpine reports a patch version, "3.25.0")
 #   pkg_mgr       apt | dnf | zypper | pacman | apk
 #   mode          install   -> binary packages only
 #                 source    -> source-build setup only
@@ -277,17 +277,29 @@ status = "supported"
 # Alpine Linux publishes no ROS 2 packages either, so it is source-only and
 # experimental like openSUSE and Arch Linux. Its musl toolchain builds the ROS 2
 # C++ dependency closure, and rosdep supports apk, so the source build resolves.
-# VERSION_ID carries a patch version ("3.24.4"), so the release is matched as a
+# VERSION_ID carries a patch version ("3.25.0"), so the release is matched as a
 # version prefix. Alpine edge reports an alpha version and is not supported.
+# Like openSUSE, Alpine keeps exactly one supported release: 3.25 replaced 3.24
+# on 2026-12-03, and 3.24's community feed closed with it.
 [[platform]]
 id = "alpine"
 release = "3.24"
 match = "prefix"
 pkg_mgr = "apk"
 mode = "source"
+label = "Alpine Linux 3.24"
+status = "eol"
+message = "Alpine Linux 3.24 is no longer the supported Alpine Linux release. Use Alpine Linux 3.25 for ROS 2 Rolling or Lyrical. Official instructions: https://docs.ros.org/en/rolling/Installation/Alternatives/Ubuntu-Development-Setup.html"
+
+[[platform]]
+id = "alpine"
+release = "3.25"
+match = "prefix"
+pkg_mgr = "apk"
+mode = "source"
 distro = "lyrical"
 rolling = true
-label = "Alpine Linux 3.24 (experimental)"
+label = "Alpine Linux 3.25 (experimental)"
 status = "supported"
 
 # FreeBSD publishes no ROS 2 packages at all, so it is source-only and

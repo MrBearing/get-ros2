@@ -15,7 +15,7 @@ elif [[ $os == opensuse ]]; then
 elif [[ $os == arch ]]; then
     case ${os_version:-} in arch) ;; *) exit 2 ;; esac
 else
-    case ${os_version:-} in 3.24) ;; *) exit 2 ;; esac
+    case ${os_version:-} in 3.25) ;; *) exit 2 ;; esac
 fi
 case ${BUILD_ARCH:-} in amd64|arm64) ;; *) exit 2 ;; esac
 context=${1:?Usage: source-cache-key.sh CACHE_CONTEXT}

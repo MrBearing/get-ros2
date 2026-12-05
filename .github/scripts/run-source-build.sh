@@ -47,9 +47,9 @@ elif [[ $os == arch ]]; then
     esac
 else
     # Alpine Linux publishes no ROS 2 packages at all, and its image carries the release.
-    case ${os_version:-} in 3.24) ;; *) echo 'SOURCE_BUILD_OS_VERSION must be 3.24 for Alpine Linux.' >&2; exit 2 ;; esac
+    case ${os_version:-} in 3.25) ;; *) echo 'SOURCE_BUILD_OS_VERSION must be 3.25 for Alpine Linux.' >&2; exit 2 ;; esac
     case "$os_version:${SOURCE_BUILD_DISTRO:-}" in
-        3.24:|3.24:lyrical|3.24:rolling) distro=${SOURCE_BUILD_DISTRO:-rolling} ;;
+        3.25:|3.25:lyrical|3.25:rolling) distro=${SOURCE_BUILD_DISTRO:-rolling} ;;
         *) echo 'Unsupported Alpine Linux/source distribution combination.' >&2; exit 2 ;;
     esac
 fi

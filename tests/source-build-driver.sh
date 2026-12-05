@@ -236,9 +236,9 @@ run 2
 [[ ! -s $TEST_DOCKER_CALLS ]]
 grep -Fq 'SOURCE_BUILD_OS_VERSION must be arch for Arch Linux' "$sandbox/stderr"
 pass 'unsupported Arch Linux release rejected before Docker'
-export SOURCE_BUILD_OS=alpine SOURCE_BUILD_OS_VERSION=3.24 SOURCE_BUILD_DISTRO=''
+export SOURCE_BUILD_OS=alpine SOURCE_BUILD_OS_VERSION=3.25 SOURCE_BUILD_DISTRO=''
 run 0
-grep -Fq 'alpine:3.24 sh -c apk add --no-cache --quiet bash >/dev/null; exec bash "$@" sh tests/source-build.sh' "$TEST_DOCKER_CALLS"
+grep -Fq 'alpine:3.25 sh -c apk add --no-cache --quiet bash >/dev/null; exec bash "$@" sh tests/source-build.sh' "$TEST_DOCKER_CALLS"
 grep -Fq 'SOURCE_BUILD_DISTRO=rolling' "$TEST_DOCKER_CALLS"
 [[ $(grep -c '^run ' "$TEST_DOCKER_CALLS") == 1 ]]
 pass 'Alpine Linux defaults to the Rolling source build'
@@ -247,8 +247,8 @@ run 0
 grep -Fq 'SOURCE_BUILD_DISTRO=lyrical' "$TEST_DOCKER_CALLS"
 grep -Fq 'source-build-prepare:/home/builder/ros2_lyrical/exact.repos' "$TEST_DOCKER_CALLS"
 pass 'Alpine Linux supports Lyrical and prepared snapshot collection'
-for combination in '3.24 humble' '3.24 jazzy' '3.24 invalid'; do
-    SOURCE_BUILD_DISTRO=${combination#3.24 }
+for combination in '3.25 humble' '3.25 jazzy' '3.25 invalid'; do
+    SOURCE_BUILD_DISTRO=${combination#3.25 }
     run 2
     [[ ! -s $TEST_DOCKER_CALLS ]]
     grep -Fq 'Unsupported Alpine Linux/source distribution combination' "$sandbox/stderr"
@@ -257,7 +257,7 @@ done
 SOURCE_BUILD_OS_VERSION=3.20 SOURCE_BUILD_DISTRO=''
 run 2
 [[ ! -s $TEST_DOCKER_CALLS ]]
-grep -Fq 'SOURCE_BUILD_OS_VERSION must be 3.24 for Alpine Linux' "$sandbox/stderr"
+grep -Fq 'SOURCE_BUILD_OS_VERSION must be 3.25 for Alpine Linux' "$sandbox/stderr"
 pass 'unsupported Alpine Linux release rejected before Docker'
 unset SOURCE_BUILD_OS SOURCE_BUILD_OS_VERSION
 printf 'Passed %s build orchestration cases\n' "$count"
