@@ -290,4 +290,18 @@ run_env PATH="/usr/bin:/bin" GET_ROS2_WINDOWS_MOCK=1 \
 contains stderr 'ERROR E_CHECKSUM:'
 [ ! -e "$pixi_home/bin/pixi" ] || fail 'a mismatched pixi was installed anyway'
 pass '-InstallPixi stops on SHA-256 mismatch, installs nothing'
+
+# 17. Upstream assumption of -InstallPixi: the prefix-dev/pixi latest release
+#     must keep publishing the Windows zip with a sha256 digest. If this fails,
+#     the asset naming moved and the fallback in setup-windows.ps1 needs a new
+#     pattern (or pixi installation must go back to manual guidance).
+pixi_latest=$(curl -fsS --max-time 30 -H 'Accept: application/vnd.github+json' \
+    ${GITHUB_TOKEN:+-H "Authorization: Bearer $GITHUB_TOKEN"} \
+    'https://api.github.com/repos/prefix-dev/pixi/releases/latest') ||
+    fail 'unable to query the prefix-dev/pixi latest release'
+printf '%s' "$pixi_latest" | grep -Fq '"name": "pixi-x86_64-pc-windows-msvc.zip"' ||
+    fail 'prefix-dev/pixi latest release has no pixi-x86_64-pc-windows-msvc.zip asset'
+printf '%s' "$pixi_latest" | grep -Fq '"digest": "sha256:' ||
+    fail 'prefix-dev/pixi release assets publish no sha256 digest'
+pass 'pixi upstream still publishes a verifiable Windows asset'
 printf '%s passed\n' "$count"
