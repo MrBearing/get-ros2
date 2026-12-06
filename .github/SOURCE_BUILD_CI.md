@@ -207,3 +207,57 @@ Diagnostics (default DNS timeout): https://github.com/MrBearing/get-ros2/actions
 Validation (public DNS, APT succeeds on both architectures):
 https://github.com/MrBearing/get-ros2/actions/runs/43044651431
 Docker DNS options: https://docs.docker.com/engine/network/#dns-services
+
+## Upstream nightly gate
+
+`check-source.yml` consults the official ROS 2 nightly build for each matrix
+entry before spending time on the source build (issue #23). A lightweight
+`upstream-gate` job runs `.github/scripts/upstream-nightly-gate.sh`, and the
+expensive `build` job only starts for the architectures the gate leaves in its
+matrix vectors. Installer checks and the lightweight regression suites stay
+independent of the gate.
+
+Authoritative upstream: `build.ros2.org` (Open Robotics Jenkins), job family
+`<Letter>ci__nightly-release_ubuntu_<series>_amd64` (`H` humble/jammy,
+`J` jazzy/noble, `L` lyrical/resolute, `R` rolling/resolute). Each job checks
+out exactly `https://github.com/ros2/ros2/raw/<distro>/ros2.repos` and builds
+it from source, verified through its public `repos_file_urls` build parameter,
+so its scope matches the source set this repository's builds compile. The
+`ci.ros2.org` devel/release jobs reject anonymous API access (403), which is
+why `build.ros2.org` is the machine-readable source.
+
+Policy (issue #23 design decisions):
+
+- Only a confirmed recent `FAILURE` of the matching job blocks the build.
+  `SUCCESS` continues; `UNSTABLE` (test flakiness after a successful compile)
+  continues; `ABORTED` is not a confirmed failure and continues.
+- The gate reads the latest *completed* build, never the last successful one.
+  An in-progress build is not a completed result and continues.
+- Freshness: a `FAILURE` older than `UPSTREAM_NIGHTLY_STALE_HOURS` (default
+  336 = 14 days; the slowest official cadence is roughly one build every four
+  to six days) only produces a note, because it may describe a since-fixed
+  incident.
+- Network errors, HTTP errors, unparseable responses, or missing tools always
+  continue with a recorded reason; the gate never turns infrastructure
+  problems into skips or failures.
+- Mapping is per (distribution, Ubuntu version) and never borrows an
+  unrelated platform: Debian, Fedora, openSUSE, Arch Linux, and Alpine have no
+  official nightly job and continue with a note. Within Ubuntu both local
+  architectures consult the one job for the pair: it compiles the identical
+  `ros2.repos` source set, and a confirmed compile failure is
+  architecture-independent for practical purposes; upstream publishes no arm64
+  job of its own. Ubuntu revisions tested upstream can differ slightly from
+  the sources fetched locally, which is the accepted mismatch of a best-effort
+  gate.
+- Skips are visible: the job writes a summary table (job, build link, result,
+  completion time, decision) and a warning annotation per skipped architecture.
+  When every architecture is blocked the `build` job is skipped, which the
+  Actions UI shows distinctly from a pass; a blocked run never updates
+  compiler caches because cache saves require `success()`.
+- Manual override: set the repository Actions variable
+  `SOURCE_BUILD_SKIP_UPSTREAM_GATE=1` (locally: export it) to consult nothing
+  and build regardless. The override is recorded in the summary and logs.
+
+Automated coverage: `tests/upstream-nightly-gate.sh` (52 cases, fixtures only,
+never the live service) runs in the five `check-<os>.yml` shell suites next to
+`tests/source-build-driver.sh`.

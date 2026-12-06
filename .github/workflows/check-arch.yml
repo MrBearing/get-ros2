@@ -78,6 +78,7 @@ jobs:
               bash tests/verify-download.sh
               bash tests/parallelism.sh
               bash tests/source-build-driver.sh
+              bash tests/upstream-nightly-gate.sh
               bash tests/cache-keys.sh
               bash tests/source-setup.sh
               bash tests/environment.sh

@@ -46,18 +46,38 @@ permissions:
   contents: read
 
 jobs:
+  upstream-gate:
+    name: Upstream nightly gate (${{ inputs.distro || 'stable' }}, ${{ inputs.alpine || inputs.arch || inputs.opensuse || inputs.fedora || inputs.debian || inputs.ubuntu }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      vectors: ${{ steps.gate.outputs.vectors }}
+      blocked: ${{ steps.gate.outputs.blocked }}
+    env:
+      SOURCE_BUILD_DISTRO: ${{ inputs.distro }}
+      SOURCE_BUILD_OS: ${{ inputs.alpine != '' && 'alpine' || (inputs.arch != '' && 'arch' || (inputs.opensuse != '' && 'opensuse' || (inputs.fedora != '' && 'fedora' || (inputs.debian != '' && 'debian' || 'ubuntu')))) }}
+      SOURCE_BUILD_OS_VERSION: ${{ inputs.alpine != '' && inputs.alpine || (inputs.arch != '' && inputs.arch || (inputs.opensuse != '' && inputs.opensuse || (inputs.fedora != '' && inputs.fedora || (inputs.debian != '' && inputs.debian || inputs.ubuntu)))) }}
+      # Temporary manual override (repository Actions variable); see
+      # .github/SOURCE_BUILD_CI.md.
+      SOURCE_BUILD_SKIP_UPSTREAM_GATE: ${{ vars.SOURCE_BUILD_SKIP_UPSTREAM_GATE }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Consult the official ROS 2 nightly build
+        id: gate
+        run: bash .github/scripts/upstream-nightly-gate.sh
+
   build:
     name: Source build (${{ inputs.distro || 'stable' }}, ${{ inputs.alpine || inputs.arch || inputs.opensuse || inputs.fedora || inputs.debian || inputs.ubuntu }}, ${{ matrix.arch }})
+    needs: upstream-gate
+    if: needs.upstream-gate.outputs.blocked != 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ (inputs.profile == 'benchmark' || inputs.cache_mode == 'benchmark') && 240 || 120 }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - arch: amd64
-            runner: ubuntu-24.04
-          - arch: arm64
-            runner: ubuntu-24.04-arm
+        include: ${{ fromJSON(needs.upstream-gate.outputs.vectors) }}
     env:
       SOURCE_BUILD_DISTRO: ${{ inputs.distro }}
       SOURCE_BUILD_OS: ${{ inputs.alpine != '' && 'alpine' || (inputs.arch != '' && 'arch' || (inputs.opensuse != '' && 'opensuse' || (inputs.fedora != '' && 'fedora' || (inputs.debian != '' && 'debian' || 'ubuntu')))) }}
