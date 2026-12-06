@@ -78,6 +78,33 @@ function Stop-Die {
     exit $ExitCode
 }
 
+function Invoke-DownloadWithRetry {
+    param([string]$Uri, [string]$OutFile, [int]$Attempts = 4)
+    # Matches install.sh's curl --retry 3 and the official pixi installer:
+    # transient failures retry with backoff, but a client error (404, 403, ...)
+    # will not change on retry and fails immediately.
+    for ($attempt = 1; ; $attempt++) {
+        try {
+            Invoke-WebRequest -Uri $Uri -OutFile $OutFile -TimeoutSec 0
+            return
+        }
+        catch {
+            $webException = $_.Exception
+            while ($webException -and -not ($webException -is [System.Net.Http.HttpRequestException])) {
+                $webException = $webException.InnerException
+            }
+            $statusCode = 0
+            if ($webException -and $webException.Response) {
+                $statusCode = [int]$webException.Response.StatusCode
+            }
+            $isClientError = $statusCode -ge 400 -and $statusCode -lt 500 -and $statusCode -notin 408, 429
+            if ($attempt -ge $Attempts -or $isClientError) { throw }
+            Write-Say ("Download failed (attempt {0}/{1}), retrying in {2} seconds ..." -f $attempt, $Attempts, $attempt)
+            Start-Sleep -Seconds $attempt
+        }
+    }
+}
+
 function Show-Usage {
     @'
 ROS 2 installer for native Windows 11 (pixi / conda-forge binaries)
@@ -184,7 +211,7 @@ function Install-Pixi {
                 Copy-Item -LiteralPath $script:LocalPixiPath -Destination $pixiZip
             }
             else {
-                Invoke-WebRequest -Uri $Asset.browser_download_url -OutFile $pixiZip -TimeoutSec 0
+                Invoke-DownloadWithRetry -Uri $Asset.browser_download_url -OutFile $pixiZip
             }
         }
         catch {
@@ -388,7 +415,7 @@ if (-not (Test-Path $ZipPath)) {
             Copy-Item -LiteralPath $script:LocalAssetPath -Destination $ZipPath
         }
         else {
-            Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $ZipPath -TimeoutSec 0
+            Invoke-DownloadWithRetry -Uri $asset.browser_download_url -OutFile $ZipPath
         }
     }
     catch {
