@@ -14,6 +14,8 @@ on:
     paths:
       - setup-windows.ps1
       - tests/windows-pixi.sh
+      - tests/fetch.sh
+      - tests/fetch-installer.sh
       - .github/workflows/check-windows-pixi.yml
   workflow_dispatch:
 
@@ -40,3 +42,8 @@ jobs:
           pwsh --version
       - name: Validate setup-windows.ps1
         run: bash tests/windows-pixi.sh
+      - name: Validate published-script download handling
+        # fetch-installer.sh validates setup-windows.ps1 as PowerShell (license
+        # header plus a non-executing parse), so the branch needs the pwsh
+        # installed above; the mock curl keeps the suite offline.
+        run: bash tests/fetch.sh unused setup-windows.ps1
