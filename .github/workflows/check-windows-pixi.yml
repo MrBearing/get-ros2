@@ -1,12 +1,25 @@
 name: Check Windows pixi installer
 
 # setup-windows.ps1 automates the official pixi-based Windows binary install
-# (issue #16). GitHub has no cheap always-on Windows coverage need here: the
-# suite runs on ubuntu with PowerShell 7, resolving the real ros2/ros2 release
-# assets and digests (mock mode), and exercises download, SHA-256 mismatch,
-# extraction flattening, and confirmation handling against fabricated
-# archives. Weekly + on changes; the suite skips honestly without pwsh or
-# api.github.com access. GITHUB_TOKEN raises the API rate limit when present.
+# (issue #16). Two layers:
+#
+#   check (ubuntu): the deep suite tests/windows-pixi.sh runs on ubuntu with
+#     PowerShell 7 in mock mode, resolving the real ros2/ros2 release assets
+#     and digests and exercising download, SHA-256 mismatch, extraction
+#     flattening, and confirmation handling against fabricated archives. It
+#     skips honestly without pwsh or api.github.com access. GITHUB_TOKEN
+#     raises the API rate limit when present.
+#
+#   windows-2025 / windows-2022 (native): tests/windows-native.ps1 runs the
+#     installer through powershell.exe (Windows PowerShell 5.1, the README
+#     entrypoint) on real Windows. windows-2025 is build 26100, the Windows 11
+#     codebase, so the real OS gate must accept it and resolve the real
+#     release asset with its published digest over a real TLS stack;
+#     windows-2022 is build 20348, so the same gate must refuse it with E_OS
+#     and name the build. No case downloads the archive or installs pixi.
+#     This covers what mock mode structurally cannot: the host gate itself,
+#     Windows PowerShell 5.1 compatibility, and Windows path/PATHEXT
+#     semantics. Weekly + on changes.
 on:
   schedule:
     - cron: '23 6 * * 1'
@@ -14,6 +27,7 @@ on:
     paths:
       - setup-windows.ps1
       - tests/windows-pixi.sh
+      - tests/windows-native.ps1
       - tests/fetch.sh
       - tests/fetch-installer.sh
       - .github/workflows/check-windows-pixi.yml
@@ -47,3 +61,23 @@ jobs:
         # header plus a non-executing parse), so the branch needs the pwsh
         # installed above; the mock curl keeps the suite offline.
         run: bash tests/fetch.sh unused setup-windows.ps1
+
+  windows:
+    name: Native ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # windows-2025: build 26100 (Windows 11 codebase) -> the OS gate must
+        # accept it. windows-2022: build 20348 -> the gate must refuse E_OS.
+        os: [windows-2025, windows-2022]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Validate the real OS gate on real Windows
+        shell: pwsh
+        run: ./tests/windows-native.ps1

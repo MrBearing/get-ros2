@@ -64,6 +64,25 @@ run -Command "\
 [ "$LAST_STATUS" -eq 0 ] || fail 'setup-windows.ps1 has parse errors'
 pass 'setup-windows.ps1 parses'
 
+# 1b. The native Windows suite parses too: it only runs on the Windows
+#     runners, so this is its only Linux-side syntax check.
+run -Command "\
+    \$errors = \$null
+    [System.Management.Automation.Language.Parser]::ParseFile('$directory/windows-native.ps1', [ref]\$null, [ref]\$errors) | Out-Null
+    if (\$errors.Count -gt 0) { \$errors | ForEach-Object { Write-Output \$_.Message }; exit 1 }"
+[ "$LAST_STATUS" -eq 0 ] || fail 'tests/windows-native.ps1 has parse errors'
+pass 'tests/windows-native.ps1 parses'
+
+# 1c. Run the native suite's own harness here: the Windows runners only
+#     report what breaks there, and constructs like `elif` on its own line
+#     parse fine but explode at runtime. Under the dev hooks the suite runs
+#     its host-independent cases against pwsh and skips the real-gate case.
+run_env GET_ROS2_WINDOWS_POSH="$pwsh_bin" GET_ROS2_WINDOWS_HOST_BUILD=26100 \
+    "$pwsh_bin" -NoProfile -File "$directory/windows-native.ps1"
+[ "$LAST_STATUS" -eq 0 ] || fail 'tests/windows-native.ps1 self-test failed'
+contains stdout 'passed'
+pass 'tests/windows-native.ps1 self-test passes off-Windows'
+
 # 2. -Help is consent-free and carries the UNOFFICIAL notice.
 run "$script" -Help
 [ "$LAST_STATUS" -eq 0 ] || fail "-Help exited $LAST_STATUS"

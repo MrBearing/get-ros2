@@ -32,8 +32,9 @@
 #
 # Test hook: setting GET_ROS2_WINDOWS_MOCK=1 skips the Windows-only runtime
 # checks so asset discovery and planning can be tested on other operating
-# systems. It never skips confirmation, download verification, or the pixi
-# steps.
+# systems (and older Windows hosts, so host-independent flows such as the
+# confirmation prompt stay testable there). It never skips confirmation,
+# download verification, or the pixi steps.
 
 #Requires -Version 5.1
 
@@ -326,7 +327,34 @@ if (-not $Pixi) {
 # publishes a 'sha256:…' digest for every release asset; that digest is the
 # verification source, so no separate checksum file is needed.
 
-if ($Distro -eq 'rolling') {
+# Test hook (mock mode only): replace the GitHub asset with a local file and a
+# caller-supplied digest so the download/verify/extract flow can be exercised
+# with a tiny fabricated archive. Applied before discovery, so mock runs never
+# consume GitHub API quota. Never active without GET_ROS2_WINDOWS_MOCK=1.
+$script:LocalAssetPath = $null
+$asset = $null
+if ($IsMock -and $env:GET_ROS2_WINDOWS_LOCAL_ASSET) {
+    $localParts = $env:GET_ROS2_WINDOWS_LOCAL_ASSET -split '\|', 2
+    $script:LocalAssetPath = $localParts[0]
+    # The fixture name must satisfy the same era patterns real discovery
+    # matches (ros2-<distro>-*windows*amd64.zip, case-insensitive), so test
+    # fixtures with real-looking names exercise discovery unchanged.
+    $fixtureName = Split-Path -Leaf $localParts[0]
+    if ($fixtureName -notlike ('ros2-{0}-*windows*amd64.zip' -f $Distro)) {
+        $fixtureName = ('ros2-{0}-fixture-windows-AMD64.zip' -f $Distro)
+    }
+    $asset = [pscustomobject]@{
+        name                 = $fixtureName
+        size                 = (Get-Item -LiteralPath $localParts[0]).Length
+        digest               = 'sha256:' + $localParts[1]
+        browser_download_url = $localParts[0]
+    }
+}
+
+if ($asset) {
+    # Local fixture supplied by the test hook above; no discovery needed.
+}
+elseif ($Distro -eq 'rolling') {
     $nightlies = Get-GithubResource 'https://api.github.com/repos/ros2/ros2/releases/tags/release-rolling-nightlies'
     $asset = $nightlies.assets | Where-Object { $_.name -like '*windows*amd64.zip' } | Select-Object -First 1
     if (-not $asset) {
@@ -343,21 +371,6 @@ else {
     }
     if (-not $asset) {
         Stop-Die E_REPOSITORY ("No GitHub release for ros2/ros2 was found carrying a {0} Windows amd64 archive. Check https://github.com/ros2/ros2/releases and the official instructions." -f $Distro) 1
-    }
-}
-
-# Test hook (mock mode only): replace the GitHub asset with a local file and a
-# caller-supplied digest so the download/verify/extract flow can be exercised
-# with a tiny fabricated archive. Never active without GET_ROS2_WINDOWS_MOCK=1.
-$script:LocalAssetPath = $null
-if ($IsMock -and $env:GET_ROS2_WINDOWS_LOCAL_ASSET) {
-    $localParts = $env:GET_ROS2_WINDOWS_LOCAL_ASSET -split '\|', 2
-    $script:LocalAssetPath = $localParts[0]
-    $asset = [pscustomobject]@{
-        name                 = Split-Path -Leaf $localParts[0]
-        size                 = (Get-Item -LiteralPath $localParts[0]).Length
-        digest               = 'sha256:' + $localParts[1]
-        browser_download_url = $localParts[0]
     }
 }
 

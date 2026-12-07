@@ -477,7 +477,11 @@ verifies the archive against the digest GitHub publishes for that asset. It runs
 Windows PowerShell 5.1 (the `powershell.exe` above) and PowerShell 7 alike, and
 `tests/windows-pixi.sh` pins that: it parses the script with pwsh, exercises asset resolution
 and the download/verify/extract pipeline against fabricated archives (mock mode), and greps
-for constructs newer than 5.1; it skips without pwsh or api.github.com.
+for constructs newer than 5.1; it skips without pwsh or api.github.com. A second layer,
+`tests/windows-native.ps1`, runs on real Windows runners: `windows-2025` (build 26100, the
+Windows 11 codebase) must pass the real OS gate and resolve the real release asset, while
+`windows-2022` (build 20348) must be refused by name — the host-gate cases mock mode cannot
+cover.
 
 The RHEL family checks are matrix-driven: `.github/scripts/rhel-matrix.sh` reads
 `data/platforms.toml` and prints the JSON matrix that `ci-rhel.yml` and `published-rhel.yml`
