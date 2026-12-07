@@ -473,9 +473,11 @@ entry, failing with the instruction to restore the job once the last entry lands
 `setup-windows.ps1` is different from the generated POSIX scripts: it is committed source,
 published unchanged, and it automates the official pixi-based Windows binary install rather
 than replacing it. It resolves the ros2/ros2 release archive through the GitHub API and
-verifies the archive against the digest GitHub publishes for that asset. `tests/windows-pixi.sh`
-parses it with PowerShell 7 and exercises asset resolution and the download/verify/extract
-pipeline against fabricated archives (mock mode); it skips without pwsh or api.github.com.
+verifies the archive against the digest GitHub publishes for that asset. It runs on
+Windows PowerShell 5.1 (the `powershell.exe` above) and PowerShell 7 alike, and
+`tests/windows-pixi.sh` pins that: it parses the script with pwsh, exercises asset resolution
+and the download/verify/extract pipeline against fabricated archives (mock mode), and greps
+for constructs newer than 5.1; it skips without pwsh or api.github.com.
 
 The RHEL family checks are matrix-driven: `.github/scripts/rhel-matrix.sh` reads
 `data/platforms.toml` and prints the JSON matrix that `ci-rhel.yml` and `published-rhel.yml`

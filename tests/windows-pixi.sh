@@ -304,4 +304,32 @@ printf '%s' "$pixi_latest" | grep -Fq '"name": "pixi-x86_64-pc-windows-msvc.zip"
 printf '%s' "$pixi_latest" | grep -Fq '"digest": "sha256:' ||
     fail 'prefix-dev/pixi release assets publish no sha256 digest'
 pass 'pixi upstream still publishes a verifiable Windows asset'
+
+# --- Windows PowerShell 5.1 compatibility -------------------------------------
+# The README starts the script with powershell.exe, which on Windows 11 is
+# Windows PowerShell 5.1, and CI here only has PowerShell 7. These pins keep
+# 5.1-only regressions (the $IsWindows variable, the retired IE parsing
+# engine, TLS defaults) from sneaking back in between native-runner runs.
+grep -Fq '#Requires -Version 5.1' "$script" ||
+    fail 'setup-windows.ps1 no longer targets PowerShell 5.1'
+# Strip comment lines first: the compatibility rationale itself mentions the
+# variable by name.
+if sed 's/^[[:space:]]*#.*//' "$script" | grep -n 'IsWindows' |
+        grep -v 'script:IsWindowsHost\|Test-Path Variable:IsWindows' | grep .; then
+    # shellcheck disable=SC2016  # PowerShell variable name, not a bash expansion.
+    fail 'setup-windows.ps1 uses bare $IsWindows (undefined on PowerShell 5.1)'
+fi
+grep -Fq -- '-UseBasicParsing' "$script" ||
+    fail 'downloads must pass -UseBasicParsing (IE engine retired on Windows 11)'
+grep -Fq "[Net.ServicePointManager]::SecurityProtocol" "$script" ||
+    fail 'no TLS 1.2 bootstrap for the .NET Framework default in 5.1'
+grep -Fq "\$PSVersionTable.PSEdition -eq 'Desktop'" "$script" ||
+    fail 'the TLS bootstrap must stay guarded: PowerShell 7 rejects it'
+# Language features newer than 5.1, grepped as plain text (-F: no regex).
+for construct in '??=' '??' 'ForEach-Object -Parallel' 'Export-PSData'; do
+    if grep -Fn -- "$construct" "$script" | grep .; then
+        fail "setup-windows.ps1 uses '$construct', newer than PowerShell 5.1"
+    fi
+done
+pass 'PowerShell 5.1 compatibility pins hold'
 printf '%s passed\n' "$count"

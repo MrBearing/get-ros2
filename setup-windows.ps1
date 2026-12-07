@@ -27,14 +27,15 @@
 # repositories that install.sh uses. This script downloads the official
 # ros2/ros2 release archive, verifies its SHA-256 against the digest published
 # by GitHub for that release asset, and runs the official pixi steps.
-# PowerShell 7 or later; Windows 11 x64 only.
+# Windows PowerShell 5.1 (the powershell.exe the README recommends) or
+# PowerShell 7+; Windows 11 x64 only.
 #
 # Test hook: setting GET_ROS2_WINDOWS_MOCK=1 skips the Windows-only runtime
 # checks so asset discovery and planning can be tested on other operating
 # systems. It never skips confirmation, download verification, or the pixi
 # steps.
 
-#Requires -Version 7.0
+#Requires -Version 5.1
 
 [CmdletBinding()]
 param(
@@ -51,6 +52,26 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 $script:Program = 'get-ros2-windows'
+
+# Windows PowerShell 5.1 does not define the $IsWindows automatic variable,
+# and StrictMode refuses the undefined reference, so Test-Path guards it.
+# 5.1 only runs on Windows anyway, where $env:OS is Windows_NT.
+$script:IsWindowsHost = if (Test-Path Variable:IsWindows) { [bool]$IsWindows } else { $env:OS -eq 'Windows_NT' }
+
+function Get-HostArchitecture {
+    # PROCESSOR_ARCHITECTURE is set by Windows itself (AMD64 / ARM64) and works
+    # on every PowerShell version; RuntimeInformation covers the non-Windows
+    # mock runs, where the variable is absent.
+    if ($env:PROCESSOR_ARCHITECTURE) { return $env:PROCESSOR_ARCHITECTURE }
+    [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+}
+
+if ($PSVersionTable.PSEdition -eq 'Desktop') {
+    # The GitHub API and CDN require TLS 1.2; .NET Framework defaults can
+    # negotiate weaker protocols on older hosts. PowerShell 7 chooses TLS by
+    # itself and rejects assignments to this property.
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+}
 
 function Get-GithubResource {
     param([string]$Uri)
@@ -85,12 +106,19 @@ function Invoke-DownloadWithRetry {
     # will not change on retry and fails immediately.
     for ($attempt = 1; ; $attempt++) {
         try {
-            Invoke-WebRequest -Uri $Uri -OutFile $OutFile -TimeoutSec 0
+            # -UseBasicParsing: the default parser needs the Internet Explorer
+            # engine, which Windows 11 retired. PowerShell 7 accepts the flag
+            # as a no-op.
+            Invoke-WebRequest -Uri $Uri -OutFile $OutFile -TimeoutSec 0 -UseBasicParsing
             return
         }
         catch {
+            # PowerShell 7 surfaces HttpRequestException, Windows PowerShell
+            # 5.1 surfaces WebException; both expose the HTTP status when the
+            # server answered.
             $webException = $_.Exception
-            while ($webException -and -not ($webException -is [System.Net.Http.HttpRequestException])) {
+            while ($webException -and -not (($webException -is [System.Net.Http.HttpRequestException]) -or
+                    ($webException -is [System.Net.WebException]))) {
                 $webException = $webException.InnerException
             }
             $statusCode = 0
@@ -165,10 +193,10 @@ if ($Distro -notin $KnownDistros) {
 
 $IsMock = $env:GET_ROS2_WINDOWS_MOCK -eq '1'
 if (-not $IsMock) {
-    if (-not ($IsWindows -and $env:OS -eq 'Windows_NT')) {
+    if (-not ($script:IsWindowsHost -and $env:OS -eq 'Windows_NT')) {
         Stop-Die E_OS 'This script runs on native Windows 11 only. On Linux or inside WSL, use install.sh instead. macOS is not supported: https://docs.ros.org/en/rolling/Installation/Alternatives/macOS-Development-Setup.html' 3
     }
-    if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') {
+    if ((Get-HostArchitecture) -notin @('AMD64', 'X64')) {
         Stop-Die E_ARCH 'ROS 2 Windows binaries are published for x64 (win-64) only.' 3
     }
     $buildNumber = (Get-CimInstance Win32_OperatingSystem).BuildNumber
@@ -226,7 +254,7 @@ function Install-Pixi {
         $pixiBin = Join-Path $pixiHome 'bin'
         New-Item -ItemType Directory -Path $pixiBin -Force | Out-Null
         Expand-Archive -LiteralPath $pixiZip -DestinationPath $pixiBin -Force
-        $pixiBinary = Join-Path $pixiBin ('pixi{0}' -f ($(if ($IsWindows) { '.exe' } else { '' })))
+        $pixiBinary = Join-Path $pixiBin ('pixi{0}' -f ($(if ($script:IsWindowsHost) { '.exe' } else { '' })))
         if (-not (Test-Path -LiteralPath $pixiBinary)) {
             Stop-Die E_REPOSITORY ("The pixi archive extracted without a pixi binary at {0}. Install pixi from https://pixi.sh/latest/ instead." -f $pixiBin) 1
         }
@@ -269,7 +297,7 @@ if (-not $Pixi) {
     }
     else {
         $PixiRelease = Get-GithubResource 'https://api.github.com/repos/prefix-dev/pixi/releases/latest'
-        $pixiTarget = if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64') {
+        $pixiTarget = if ((Get-HostArchitecture) -in @('ARM64', 'Arm64')) {
             'aarch64-pc-windows-msvc'
         }
         else {
