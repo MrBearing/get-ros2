@@ -19,7 +19,8 @@ name: Check Windows pixi installer
 #     and name the build. No case downloads the archive or installs pixi.
 #     This covers what mock mode structurally cannot: the host gate itself,
 #     Windows PowerShell 5.1 compatibility, and Windows path/PATHEXT
-#     semantics. Weekly + on changes.
+#     semantics. Weekly + on changes. The full real-archive install lives
+#     in check-windows-e2e.yml (weekly, manual-dispatchable).
 on:
   schedule:
     - cron: '23 6 * * 1'

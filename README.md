@@ -481,7 +481,9 @@ for constructs newer than 5.1; it skips without pwsh or api.github.com. A second
 `tests/windows-native.ps1`, runs on real Windows runners: `windows-2025` (build 26100, the
 Windows 11 codebase) must pass the real OS gate and resolve the real release asset, while
 `windows-2022` (build 20348) must be refused by name — the host-gate cases mock mode cannot
-cover.
+cover. A weekly manual-dispatchable workflow (`check-windows-e2e.yml`) then runs the whole
+official procedure for real on `windows-2025`, down to `pixi install` and
+`ros2 pkg list`.
 
 The RHEL family checks are matrix-driven: `.github/scripts/rhel-matrix.sh` reads
 `data/platforms.toml` and prints the JSON matrix that `ci-rhel.yml` and `published-rhel.yml`

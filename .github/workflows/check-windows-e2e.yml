@@ -1,0 +1,86 @@
+name: Windows end-to-end (official pixi procedure)
+
+# The final validation layer for setup-windows.ps1: run the official pixi
+# Windows binary install end to end on a real Windows 11-codebase runner.
+# The mock suite (check-windows-pixi.yml) fabricates archives, which cannot
+# exercise what only the real 550 MB ros2/ros2 archive can: extraction of a
+# ~2 GB tree through Expand-Archive (path-length limits), the real
+# -InstallPixi bootstrap, `pixi install` resolving conda-forge on Windows,
+# preinstall_setup_windows.py, and the ros2 CLI after local_setup.bat - the
+# exact sequence the README documents.
+#
+# Weekly + manual only: this downloads hundreds of MB and takes tens of
+# minutes, so it never gates pushes. It is deliberately NOT gated on the
+# Ubuntu nightly status used by check-source.yml: the ros2/ros2 Windows
+# archives are packaged independently, so an Ubuntu-only upstream failure
+# says nothing about them.
+on:
+  schedule:
+    - cron: '11 7 * * 1'
+  workflow_dispatch:
+    inputs:
+      distro:
+        description: ROS 2 distribution to install
+        type: choice
+        default: lyrical
+        options:
+          - humble
+          - jazzy
+          - lyrical
+          - rolling
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    # windows-2025 only: build 26100 is the Windows 11 codebase the script's
+    # OS gate requires; windows-2022 is covered as the refusal case by
+    # check-windows-pixi.yml instead.
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      DISTRO: ${{ inputs.distro || 'lyrical' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install ROS 2 through setup-windows.ps1
+        # The README entrypoint verbatim: powershell.exe (Windows PowerShell
+        # 5.1), real GitHub API resolution, real archive, real pixi
+        # bootstrap via -InstallPixi. -Yes accepts the UNOFFICIAL notice.
+        shell: cmd
+        run: >-
+          powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass
+          -File setup-windows.ps1 -Distro %DISTRO% -Root C:\dev -Yes -InstallPixi
+
+      - name: Smoke test the installed environment
+        # The official activation sequence: inside the pixi environment,
+        # call local_setup.bat, then use the ros2 CLI. demo_nodes_cpp must
+        # be discoverable. 2>&1 through the pipeline because the GitHub
+        # Actions pwsh wrapper fails the step on any stderr line otherwise,
+        # and pixi is chatty; the real verdict is the exit code and the
+        # demo_nodes_cpp check below.
+        shell: pwsh
+        working-directory: C:\dev\${{ inputs.distro || 'lyrical' }}
+        run: |
+          $env:PATH = "$env:USERPROFILE\.pixi\bin;$env:PATH"
+          pixi --version
+          Set-Content -LiteralPath smoke.cmd -Encoding ascii -Value @(
+              'call local_setup.bat',
+              'ros2 pkg list'
+          )
+          $output = (pixi run cmd /c smoke.cmd 2>&1 | Out-String)
+          if ($LASTEXITCODE -ne 0) {
+              Write-Output $output
+              Write-Error "ros2 pkg list exited $LASTEXITCODE"
+              exit 1
+          }
+          if (-not $output.Contains('demo_nodes_cpp')) {
+              Write-Output $output
+              Write-Error 'ros2 pkg list does not include demo_nodes_cpp'
+              exit 1
+          }
+          Write-Output 'smoke: demo_nodes_cpp discoverable through ros2 pkg list'
