@@ -83,6 +83,11 @@ def audit(directory):
                 problems.append(f"JOBID {name} {job!r}")
             if not isinstance(body, dict):
                 continue
+            # Every concrete job must cap its runtime. Jobs that call a
+            # reusable workflow (`uses:`) delegate: the reusable file is
+            # audited in its own right and caps each of its leaf jobs.
+            if "runs-on" in body and "timeout-minutes" not in body:
+                problems.append(f"TIMEOUT {name} {job}")
             reusable = body.get("uses")
             if isinstance(reusable, str) and reusable.startswith("./"):
                 # lstrip() takes a character set and would eat the dot of
@@ -148,6 +153,7 @@ check SCHEDULE-NOT-DISPATCHABLE 'scheduled workflows are also manually dispatcha
 check CRON 'every cron has five fields'
 check DUPLICATE-CRON 'no two workflows share a cron'
 check JOBID 'every job id is a plain identifier'
+check TIMEOUT 'every concrete job declares timeout-minutes'
 check NEEDS 'every needs: names a job in the same workflow'
 check MISSING-REUSABLE 'every reusable workflow call points at a file that exists'
 check MISSING-SCRIPT 'every tests/ or .github/scripts/ reference points at a file that exists'
@@ -232,6 +238,9 @@ expect_tag script MISSING-SCRIPT 'a run: referencing a missing script is reporte
 
 broken ref 's|actions/checkout@v7|actions/checkout|'
 expect_tag ref REF 'an action without a version tag is reported'
+
+broken timeout '/timeout-minutes: 5/d'
+expect_tag timeout TIMEOUT 'a concrete job without timeout-minutes is reported'
 
 broken cron "s/'5 4 \\* \\* 1'/'5 4 * *'/"
 expect_tag cron CRON 'a four-field cron is reported'
