@@ -247,6 +247,16 @@ for row in platforms:
         wrappers.append(f"published-{stem}.yml\t{key}\t{value}")
 write("wrappers.tsv", wrappers)
 
+# deploy.yml starts the per-release published workflows after a release is
+# deployed. Its two dispatch lists must name exactly the supported Ubuntu
+# releases from data/, or a new LTS ships without post-release validation.
+write("deploy-dispatch.tsv", sorted([
+    f"{prefix}-{workflow_stem(row)}.yml"
+    for prefix in ("published", "published-source")
+    for row in platforms
+    if row["id"] == "ubuntu" and supported(row)
+]))
+
 # usage() and README option text.
 def distro_names(mode):
     return [row["name"] for row in distros if row["mode"] == mode and row["status"] == "supported"]
@@ -402,6 +412,12 @@ for file in ci-rhel.yml published-rhel.yml; do
         fail "$file must reuse check-rhel.yml"
 done
 pass "wrapper workflows pass the inputs data/platforms.toml describes"
+
+# 7c. deploy.yml dispatches exactly the supported Ubuntu published workflows.
+sed -n 's/.*for workflow in \(.*\); do$/\1/p' "$root/.github/workflows/deploy.yml" |
+    tr ' ' '\n' | grep -v '^$' | sort > "$work/deploy-dispatch.txt"
+same_rows "$work/deploy-dispatch.txt" "$work/deploy-dispatch.tsv" "deploy.yml dispatch lists"
+pass "deploy.yml dispatches the published workflows data/platforms.toml supports"
 
 # 7b. rhel-matrix.sh emits exactly the RHEL-family releases data/ supports.
 if command -v python3 >/dev/null 2>&1 &&
