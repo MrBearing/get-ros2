@@ -459,7 +459,8 @@ so a new release cannot leave a document or a workflow behind. It skips itself w
 The workflow definitions themselves are checked by `tests/workflows.sh`: every file under
 `.github/workflows/` must parse, pin `permissions` to `contents: read`, cap every concrete
 job with `timeout-minutes`, resolve its
-`needs:` and reusable `uses: ./` targets, reference only scripts that exist, never leave
+`needs:` and reusable `uses: ./` targets, be reachable (a workflow callable only through
+`uses: ./` must actually be called), reference only scripts that exist, never leave
 a checkout token behind, pin actions to major tags, and keep scheduled triggers both
 valid and manually dispatchable without sharing a cron. It skips itself where PyYAML is
 unavailable. `actionlint`, installed by `.github/scripts/install-actionlint.sh` with the

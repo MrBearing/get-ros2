@@ -49,6 +49,8 @@ def audit(directory):
     if not files:
         return [f"NO-FILES {directory}"]
     crons = {}
+    called = set()
+    reusable_only = []
     for path in files:
         name = os.path.relpath(path, directory)
         try:
@@ -68,6 +70,8 @@ def audit(directory):
         if not triggers:
             problems.append(f"NOTRIGGER {name}")
         elif isinstance(triggers, dict):
+            if set(triggers) == {"workflow_call"}:
+                reusable_only.append(name)
             if "schedule" in triggers:
                 if "workflow_dispatch" not in triggers:
                     problems.append(f"SCHEDULE-NOT-DISPATCHABLE {name}")
@@ -95,6 +99,8 @@ def audit(directory):
                 target = os.path.join(root, reusable[len("./"):])
                 if not os.path.isfile(target):
                     problems.append(f"MISSING-REUSABLE {name} {job} {reusable}")
+                else:
+                    called.add(os.path.basename(target))
             needs = body.get("needs")
             if isinstance(needs, str):
                 needs = [needs]
@@ -119,6 +125,11 @@ def audit(directory):
     for cron, names in sorted(crons.items()):
         if len(names) > 1:
             problems.append(f"DUPLICATE-CRON {cron} {' '.join(names)}")
+    # A workflow callable only through `uses: ./` still has to be called,
+    # or nothing can ever run it.
+    for name in sorted(reusable_only):
+        if name not in called:
+            problems.append(f"UNCALLED-REUSABLE {name}")
     return problems
 
 
@@ -154,6 +165,7 @@ check CRON 'every cron has five fields'
 check DUPLICATE-CRON 'no two workflows share a cron'
 check JOBID 'every job id is a plain identifier'
 check TIMEOUT 'every concrete job declares timeout-minutes'
+check UNCALLED-REUSABLE 'every workflow_call-only workflow is called by some workflow'
 check NEEDS 'every needs: names a job in the same workflow'
 check MISSING-REUSABLE 'every reusable workflow call points at a file that exists'
 check MISSING-SCRIPT 'every tests/ or .github/scripts/ reference points at a file that exists'
@@ -241,6 +253,22 @@ expect_tag ref REF 'an action without a version tag is reported'
 
 broken timeout '/timeout-minutes: 5/d'
 expect_tag timeout TIMEOUT 'a concrete job without timeout-minutes is reported'
+
+mkdir -p "$work/fix/uncalled/.github/workflows"
+cat > "$work/fix/uncalled/.github/workflows/orphan.yml" <<'YAML'
+name: Callable but never used
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  first:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo never runs
+YAML
+expect_tag uncalled UNCALLED-REUSABLE 'a workflow_call-only workflow nothing calls is reported'
 
 broken cron "s/'5 4 \\* \\* 1'/'5 4 * *'/"
 expect_tag cron CRON 'a four-field cron is reported'
