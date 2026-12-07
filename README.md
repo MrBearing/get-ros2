@@ -438,6 +438,7 @@ sh build.sh --check    # fail if a generated script drifted from its fragments (
 python3 tools/generate_tables.py --check   # fail if a generated table is stale for data/
 bash tests/build-scripts.sh
 bash tests/data-consistency.sh
+bash tests/workflows.sh                # needs python3 + PyYAML (skips without them)
 bash tests/rosdistro-targets.sh      # needs curl + network (skips without them)
 bash tests/bootstrap-checksums.sh    # needs curl + network (skips without them)
 bash tests/repo-liveness.sh          # needs curl + network (skips without them)
@@ -452,6 +453,13 @@ runs on the runner host too, and compares `data/` against the support tables in 
 and `index.html`, the `usage()` text of both scripts, and the inputs the CI workflows accept,
 so a new release cannot leave a document or a workflow behind. It skips itself where python3
 3.11+ is unavailable, which is every target OS container.
+
+The workflow definitions themselves are checked by `tests/workflows.sh`: every file under
+`.github/workflows/` must parse, pin `permissions` to `contents: read`, resolve its
+`needs:` and reusable `uses: ./` targets, reference only scripts that exist, never leave
+a checkout token behind, pin actions to major tags, and keep scheduled triggers both
+valid and manually dispatchable without sharing a cron. It skips itself where PyYAML is
+unavailable.
 
 Which OS releases each ROS 2 distribution targets is decided upstream, in rosdistro's
 `release_platforms`. `tests/rosdistro-targets.sh` fetches that block and fails when

@@ -59,7 +59,7 @@ jobs:
             -e DEBIAN_FRONTEND=noninteractive -e INSTALLER_SOURCE \
             "ubuntu:$UBUNTU_VERSION" bash -euo pipefail -c '
               apt-get -o APT::Update::Error-Mode=any update
-              apt-get install -y --no-install-recommends shellcheck expect ca-certificates curl jq
+              apt-get install -y --no-install-recommends shellcheck expect ca-certificates curl jq python3 python3-yaml
               if [[ "$INSTALLER_SOURCE" == published ]]; then
                 bash tests/fetch-installer.sh /tmp/installer-under-test.sh
               else
@@ -71,6 +71,7 @@ jobs:
               shellcheck --shell=bash tests/*.sh .github/scripts/*.sh
               sh build.sh --check
               bash tests/build-scripts.sh
+              bash tests/workflows.sh
               bash tests/release-deploy.sh
               bash tests/release-assets.sh
               bash tests/verify-download.sh
