@@ -408,7 +408,9 @@ On RHEL-family systems, `E_DEPENDENCY` also reports the exact packages that no e
 ## Repository layout
 
 `install.sh` and `setup-source.sh` are generated artifacts, so the published scripts stay
-self-contained and no remote shell library is sourced at runtime. They are **not committed**:
+self-contained and no remote shell library is sourced at runtime; `tests/build-scripts.sh`
+enforces this by rejecting any runtime read of `lib/`, `data/`, `tools/`, or a foreign
+downloaded script. They are **not committed**:
 `sh build.sh` regenerates them, and CI generates them on the runner host before the target OS
 containers verify them. Their sources live in `lib/`,
 grouped by role: `core/` holds the shared shell toolkit (`header.sh`, `say-die.sh`,
