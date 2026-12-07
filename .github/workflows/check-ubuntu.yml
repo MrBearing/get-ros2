@@ -48,6 +48,16 @@ jobs:
           sh build.sh
           python3 tools/generate_tables.py --check
           bash tests/data-consistency.sh
+      - name: Lint the workflow definitions
+        # tests/workflows.sh (in the container below) checks the repository
+        # invariants; actionlint checks GitHub's own semantics: expressions,
+        # contexts, script syntax inside run:, needs graphs. The installer
+        # pins the version and verifies the SHA-256 digest GitHub publishes;
+        # RUNNER_TEMP keeps the install sudo-free.
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          .github/scripts/install-actionlint.sh "$RUNNER_TEMP/bin" >/dev/null
+          "$RUNNER_TEMP/bin/actionlint"
       - name: Check the installer inside the target OS
         env:
           UBUNTU_VERSION: ${{ inputs.ubuntu }}
