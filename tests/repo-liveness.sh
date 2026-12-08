@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # packages.ros.org serves the binary ROS 2 repositories that install.sh wires up.
-# Two upstream changes are invisible to the other guards:
+# Three upstream changes are invisible to the other guards:
 #
 #   1. A repository retirement: a release disappears from packages.ros.org while
 #      data/platforms.toml still points users at it, turning installs into
@@ -12,6 +12,12 @@
 #      ros-rolling-* for rhel/10, and the correct response is to flip rolling
 #      to true. This suite re-reads the index and fails with that instruction
 #      instead of trusting the comment forever.
+#   3. The aarch64 exception: lib/bootstrap/detect-rhel.sh refuses aarch64 RHEL
+#      because the rhel/<major>/aarch64 binary trees exist but carry zero
+#      packages (verified 2026-12-08). That justification silently expires the
+#      moment upstream populates one of those trees, and the correct response is
+#      to re-admit aarch64. This suite re-reads each RHEL aarch64 primary index
+#      and fails with that instruction instead of trusting the comment forever.
 #
 # Needs curl and python3 3.11+ (tomllib), so CI runs it on the runner host like
 # the other scheduled guards. Where packages.ros.org is TLS-intercepted (the dev
@@ -136,5 +142,57 @@ while IFS=$'\t' read -r key url kind distro binary rolling; do
         fi
     fi
 done < "$work/rows.tsv"
+
+# The RHEL aarch64 binary trees are the reason detect_rhel refuses aarch64
+# (lib/bootstrap/detect-rhel.sh): the trees exist but carry zero packages. That
+# justification silently expires the moment upstream seeds an aarch64 RHEL
+# repository, and the correct response is to re-admit aarch64. This block
+# re-reads each supported RHEL binary row's aarch64 primary index and fails with
+# that instruction instead of trusting the comment forever.
+python3 - "$root" > "$work/aarch64-rows.tsv" <<'PY'
+import sys, tomllib
+from pathlib import Path
+
+root = Path(sys.argv[1])
+with (root / "data" / "platforms.toml").open("rb") as handle:
+    platforms = tomllib.load(handle)["platform"]
+for row in platforms:
+    if row["status"] != "supported" or "bootstrap_key" not in row:
+        continue
+    if row["id"] != "rhel" or row["mode"] not in ("install", "both"):
+        continue
+    print(f"{row['release']}\t{row['distro']}")
+PY
+
+while IFS=$'\t' read -r major distro; do
+    url="https://packages.ros.org/ros2/rhel/$major/aarch64/repodata/repomd.xml"
+    status=$(curl --silent --show-error --location --retry 2 --retry-all-errors \
+        --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 180 \
+        ${insecure[@]+"${insecure[@]}"} \
+        --output "$work/index" --write-out '%{http_code}' "$url") || {
+        code=$?
+        if [ "$code" = 60 ] || [ "$code" = 35 ]; then
+            printf 'ok %s - ROS repository liveness (skipped: TLS interception, curl exit %s)\n' \
+                "$((count + 1))" "$code"
+            exit 0
+        fi
+        fail "unable to reach the rhel/$major aarch64 index: curl exit $code"
+    }
+    [ "$status" = 200 ] || fail "the rhel/$major aarch64 index answered HTTP $status: $url"
+    primary=$(awk '/data type="primary"/ {inside=1}
+        inside && /location href=/ {gsub(/.*location href="/, ""); gsub(/".*/, ""); print; exit}' \
+        "$work/index")
+    [ -n "$primary" ] || fail "no primary index listed for the rhel/$major aarch64 tree"
+    curl --silent --show-error --fail --location --retry 2 --retry-all-errors \
+        --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 180 \
+        ${insecure[@]+"${insecure[@]}"} \
+        --output "$work/index" "${url%/repodata/repomd.xml}/$primary" ||
+        fail "unable to fetch the rhel/$major aarch64 primary index"
+    found=$(zcat "$work/index" | grep -c '<package ' || true)
+    if [ "${found:-0}" -gt 0 ]; then
+        fail "rhel/$major aarch64 now publishes $found packages: re-admit aarch64 in lib/bootstrap/detect-rhel.sh, the README/index.html CPU column, and tests/data-consistency.sh arch()"
+    fi
+    pass "rhel/$major aarch64 tree still empty (aarch64 refusal holds)"
+done < "$work/aarch64-rows.tsv"
 
 printf '# ok - %s checks\n' "$count"
