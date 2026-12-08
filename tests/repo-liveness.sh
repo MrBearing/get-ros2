@@ -47,6 +47,35 @@ fi
 insecure=()
 [ "${REPO_LIVENESS_INSECURE:-0}" = 1 ] && insecure=(-k)
 
+# Fetch a URL into $work/index. On a TLS-interception error (curl exit 60/35)
+# the suite reports an honest skip and exits 0 instead of failing, because the
+# dev container intercepts packages.ros.org. $1 = URL, $2 = label for messages.
+fetch_index() {
+    status=$(curl --silent --show-error --location --retry 2 --retry-all-errors \
+        --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 180 \
+        ${insecure[@]+"${insecure[@]}"} \
+        --output "$work/index" --write-out '%{http_code}' "$1") || {
+        code=$?
+        if [ "$code" = 60 ] || [ "$code" = 35 ]; then
+            printf 'ok %s - ROS repository liveness (skipped: TLS interception, curl exit %s)\n' \
+                "$((count + 1))" "$code"
+            exit 0
+        fi
+        fail "unable to reach $2: curl exit $code"
+    }
+    [ "$status" = 200 ] || fail "repository index for $2 answered HTTP $status: $1"
+}
+
+# Print the primary data location listed in the repomd.xml currently in
+# $work/index. repomd.xml lists the primary data type and its location on
+# separate lines, so pick the href inside the data type="primary" block.
+# The caller checks for an empty result and fails with its own message.
+primary_location() {
+    awk '/data type="primary"/ {inside=1}
+        inside && /location href=/ {gsub(/.*location href="/, ""); gsub(/".*/, ""); print; exit}' \
+        "$work/index"
+}
+
 # One "key url kind distro binary rolling" line per shipped repository row.
 # Ubuntu and Debian share ros2/ubuntu (the Debian suites live under the ubuntu
 # tree), dnf repositories are ros2/<id>/<release>/x86_64.
@@ -83,30 +112,14 @@ probe() {
 }
 
 while IFS=$'\t' read -r key url kind distro binary rolling; do
-    status=$(curl --silent --show-error --location --retry 2 --retry-all-errors \
-        --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 180 \
-        ${insecure[@]+"${insecure[@]}"} \
-        --output "$work/index" --write-out '%{http_code}' "$url") || {
-        code=$?
-        if [ "$code" = 60 ] || [ "$code" = 35 ]; then
-            printf 'ok %s - ROS repository liveness (skipped: TLS interception, curl exit %s)\n' \
-                "$((count + 1))" "$code"
-            exit 0
-        fi
-        fail "unable to reach $key: curl exit $code"
-    }
-    [ "$status" = 200 ] || fail "repository index for $key answered HTTP $status: $url"
+    fetch_index "$url" "$key"
     pass "repository alive for $key"
 
     # Source-build rows (Debian, Fedora) publish only ros-build/ros-dev tooling,
     # so liveness is the whole claim. Binary rows must carry their distribution.
     if [ "$binary" = yes ]; then
         if [ "$kind" = dnf ]; then
-            # repomd.xml lists the primary data type and its location on separate
-            # lines, so pick the href inside the data type="primary" block.
-            primary=$(awk '/data type="primary"/ {inside=1}
-                inside && /location href=/ {gsub(/.*location href="/, ""); gsub(/".*/, ""); print; exit}' \
-                "$work/index")
+            primary=$(primary_location)
             [ -n "$primary" ] || fail "no primary index listed for $key"
             curl --silent --show-error --fail --location --retry 2 --retry-all-errors \
                 --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 180 \
@@ -166,22 +179,8 @@ PY
 
 while IFS=$'\t' read -r major distro; do
     url="https://packages.ros.org/ros2/rhel/$major/aarch64/repodata/repomd.xml"
-    status=$(curl --silent --show-error --location --retry 2 --retry-all-errors \
-        --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 180 \
-        ${insecure[@]+"${insecure[@]}"} \
-        --output "$work/index" --write-out '%{http_code}' "$url") || {
-        code=$?
-        if [ "$code" = 60 ] || [ "$code" = 35 ]; then
-            printf 'ok %s - ROS repository liveness (skipped: TLS interception, curl exit %s)\n' \
-                "$((count + 1))" "$code"
-            exit 0
-        fi
-        fail "unable to reach the rhel/$major aarch64 index: curl exit $code"
-    }
-    [ "$status" = 200 ] || fail "the rhel/$major aarch64 index answered HTTP $status: $url"
-    primary=$(awk '/data type="primary"/ {inside=1}
-        inside && /location href=/ {gsub(/.*location href="/, ""); gsub(/".*/, ""); print; exit}' \
-        "$work/index")
+    fetch_index "$url" "the rhel/$major aarch64 index"
+    primary=$(primary_location)
     [ -n "$primary" ] || fail "no primary index listed for the rhel/$major aarch64 tree"
     curl --silent --show-error --fail --location --retry 2 --retry-all-errors \
         --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 180 \
