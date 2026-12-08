@@ -56,7 +56,7 @@ jobs:
         # RUNNER_TEMP keeps the install sudo-free.
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
-          .github/scripts/install-actionlint.sh "$RUNNER_TEMP/bin" >/dev/null
+          bash .github/scripts/install-actionlint.sh "$RUNNER_TEMP/bin" >/dev/null
           "$RUNNER_TEMP/bin/actionlint"
       - name: Check the installer inside the target OS
         env:
