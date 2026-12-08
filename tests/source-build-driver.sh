@@ -96,11 +96,15 @@ run 0
 grep -Fq 'SOURCE_BUILD_DISTRO=lyrical' "$TEST_DOCKER_CALLS"
 grep -Fq '/home/builder/ros2_lyrical/exact.repos' "$TEST_DOCKER_CALLS"
 pass 'unspecified CI distribution retains the explicit stable selection'
-for combination in '24.04 rolling' '26.04 jazzy' '22.04 rolling' '26.04 invalid'; do
+SOURCE_BUILD_DISTRO=lyrical
+run 0
+grep -Fq 'SOURCE_BUILD_DISTRO=lyrical' "$TEST_DOCKER_CALLS"
+pass 'Ubuntu 26.04 accepts the explicit Lyrical selection'
+for combination in '24.04 rolling' '24.04 lyrical' '22.04 rolling' '22.04 jazzy' '26.04 humble' '26.04 invalid'; do
     read -r UBUNTU_VERSION SOURCE_BUILD_DISTRO <<< "$combination"
     run 2
     [[ ! -s $TEST_DOCKER_CALLS ]]
-    grep -Fq 'Unsupported Ubuntu/source distribution combination' "$sandbox/stderr"
+    grep -Fq 'is not offered for ubuntu' "$sandbox/stderr"
     pass "unsupported source selection rejected before Docker: $combination"
 done
 UBUNTU_VERSION=24.04 SOURCE_BUILD_DISTRO=''
@@ -136,7 +140,7 @@ for combination in 'bookworm rolling' 'bookworm lyrical' 'trixie humble' 'trixie
     read -r SOURCE_BUILD_OS_VERSION SOURCE_BUILD_DISTRO <<< "$combination"
     run 2
     [[ ! -s $TEST_DOCKER_CALLS ]]
-    grep -Fq 'Unsupported Debian/source distribution combination' "$sandbox/stderr"
+    grep -Fq 'is not offered for debian' "$sandbox/stderr"
     pass "unsupported Debian source selection rejected before Docker: $combination"
 done
 SOURCE_BUILD_OS_VERSION=bullseye SOURCE_BUILD_DISTRO=''
@@ -164,11 +168,11 @@ SOURCE_BUILD_DISTRO=''
 run 0
 grep -Fq 'SOURCE_BUILD_DISTRO=lyrical' "$TEST_DOCKER_CALLS"
 pass 'Fedora 43 defaults to Lyrical'
-for combination in '43 rolling' '43 humble' '44 jazzy' '44 humble' '44 invalid'; do
+for combination in '43 rolling' '43 jazzy' '43 humble' '44 jazzy' '44 humble' '44 invalid'; do
     read -r SOURCE_BUILD_OS_VERSION SOURCE_BUILD_DISTRO <<< "$combination"
     run 2
     [[ ! -s $TEST_DOCKER_CALLS ]]
-    grep -Fq 'Unsupported Fedora/source distribution combination' "$sandbox/stderr"
+    grep -Fq 'is not offered for fedora' "$sandbox/stderr"
     pass "unsupported Fedora source selection rejected before Docker: $combination"
 done
 SOURCE_BUILD_OS_VERSION=42 SOURCE_BUILD_DISTRO=''
@@ -201,11 +205,11 @@ SOURCE_BUILD_DISTRO=lyrical
 run 0
 grep -Fq 'SOURCE_BUILD_DISTRO=lyrical' "$TEST_DOCKER_CALLS"
 pass 'openSUSE Leap 16.1 supports Lyrical'
-for combination in '16.1 rolling' '16.1 humble' 'tumbleweed jazzy' 'tumbleweed invalid'; do
+for combination in '16.1 rolling' '16.1 humble' 'tumbleweed jazzy' 'tumbleweed humble' 'tumbleweed invalid'; do
     read -r SOURCE_BUILD_OS_VERSION SOURCE_BUILD_DISTRO <<< "$combination"
     run 2
     [[ ! -s $TEST_DOCKER_CALLS ]]
-    grep -Fq 'Unsupported openSUSE/source distribution combination' "$sandbox/stderr"
+    grep -Fq 'is not offered for opensuse' "$sandbox/stderr"
     pass "unsupported openSUSE source selection rejected before Docker: $combination"
 done
 SOURCE_BUILD_OS_VERSION=15.6 SOURCE_BUILD_DISTRO=''
@@ -228,7 +232,7 @@ for combination in 'arch humble' 'arch jazzy' 'arch invalid'; do
     SOURCE_BUILD_DISTRO=${combination#arch }
     run 2
     [[ ! -s $TEST_DOCKER_CALLS ]]
-    grep -Fq 'Unsupported Arch Linux/source distribution combination' "$sandbox/stderr"
+    grep -Fq 'is not offered for arch' "$sandbox/stderr"
     pass "unsupported Arch Linux source selection rejected before Docker: $combination"
 done
 SOURCE_BUILD_OS_VERSION=rolling SOURCE_BUILD_DISTRO=''
@@ -251,7 +255,7 @@ for combination in '3.25 humble' '3.25 jazzy' '3.25 invalid'; do
     SOURCE_BUILD_DISTRO=${combination#3.25 }
     run 2
     [[ ! -s $TEST_DOCKER_CALLS ]]
-    grep -Fq 'Unsupported Alpine Linux/source distribution combination' "$sandbox/stderr"
+    grep -Fq 'is not offered for alpine' "$sandbox/stderr"
     pass "unsupported Alpine Linux source selection rejected before Docker: $combination"
 done
 SOURCE_BUILD_OS_VERSION=3.20 SOURCE_BUILD_DISTRO=''

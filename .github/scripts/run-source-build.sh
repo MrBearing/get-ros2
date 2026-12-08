@@ -2,57 +2,12 @@
 # Prepare a fresh environment, then build with optional compiler/download caches.
 set -euo pipefail
 # SOURCE_BUILD_OS selects the container image family; UBUNTU_VERSION stays the
-# Ubuntu shorthand so existing callers keep working.
+# Ubuntu shorthand so existing callers keep working. The (OS, version) ->
+# distro mapping lives in exactly one place, resolve-source-target.sh; this
+# script only consumes it.
 os=${SOURCE_BUILD_OS:-ubuntu}
 os_version=${SOURCE_BUILD_OS_VERSION:-${UBUNTU_VERSION:-}}
-case "$os" in ubuntu|debian|fedora|opensuse|arch|alpine) ;; *) echo 'SOURCE_BUILD_OS must be ubuntu, debian, fedora, opensuse, arch, or alpine.' >&2; exit 2 ;; esac
-if [[ $os == ubuntu ]]; then
-    case ${os_version:-} in 22.04|24.04|26.04) ;; *) echo 'UBUNTU_VERSION must be 22.04, 24.04, or 26.04.' >&2; exit 2 ;; esac
-    case "$os_version:${SOURCE_BUILD_DISTRO:-}" in
-        22.04:|22.04:humble) distro=humble ;;
-        24.04:|24.04:jazzy) distro=jazzy ;;
-        26.04:|26.04:lyrical) distro=lyrical ;;
-        26.04:rolling) distro=rolling ;;
-        *) echo 'Unsupported Ubuntu/source distribution combination.' >&2; exit 2 ;;
-    esac
-elif [[ $os == debian ]]; then
-    case ${os_version:-} in bookworm|trixie) ;; *) echo 'SOURCE_BUILD_OS_VERSION must be bookworm or trixie for Debian.' >&2; exit 2 ;; esac
-    case "$os_version:${SOURCE_BUILD_DISTRO:-}" in
-        bookworm:|bookworm:jazzy) distro=jazzy ;;
-        trixie:|trixie:lyrical|trixie:rolling) distro=${SOURCE_BUILD_DISTRO:-rolling} ;;
-        *) echo 'Unsupported Debian/source distribution combination.' >&2; exit 2 ;;
-    esac
-elif [[ $os == fedora ]]; then
-    # Fedora's repository publishes one release series per Fedora release, matching setup-source.sh.
-    case ${os_version:-} in 43|44) ;; *) echo 'SOURCE_BUILD_OS_VERSION must be 43 or 44 for Fedora.' >&2; exit 2 ;; esac
-    case "$os_version:${SOURCE_BUILD_DISTRO:-}" in
-        44:|44:lyrical|44:rolling) distro=${SOURCE_BUILD_DISTRO:-rolling} ;;
-        43:|43:lyrical) distro=lyrical ;;
-        *) echo 'Unsupported Fedora/source distribution combination.' >&2; exit 2 ;;
-    esac
-elif [[ $os == opensuse ]]; then
-    # openSUSE has no ROS 2 repository package, so the image name differs from the OS shorthand.
-    case ${os_version:-} in tumbleweed|16.1) ;; *) echo 'SOURCE_BUILD_OS_VERSION must be tumbleweed or 16.1 for openSUSE.' >&2; exit 2 ;; esac
-    case "$os_version:${SOURCE_BUILD_DISTRO:-}" in
-        tumbleweed:|tumbleweed:lyrical|tumbleweed:rolling) distro=${SOURCE_BUILD_DISTRO:-rolling} ;;
-        16.1:|16.1:lyrical) distro=lyrical ;;
-        *) echo 'Unsupported openSUSE/source distribution combination.' >&2; exit 2 ;;
-    esac
-elif [[ $os == arch ]]; then
-    # Arch Linux publishes no ROS 2 packages at all, and its image is named after the distro.
-    case ${os_version:-} in arch) ;; *) echo 'SOURCE_BUILD_OS_VERSION must be arch for Arch Linux.' >&2; exit 2 ;; esac
-    case "$os_version:${SOURCE_BUILD_DISTRO:-}" in
-        arch:|arch:lyrical|arch:rolling) distro=${SOURCE_BUILD_DISTRO:-rolling} ;;
-        *) echo 'Unsupported Arch Linux/source distribution combination.' >&2; exit 2 ;;
-    esac
-else
-    # Alpine Linux publishes no ROS 2 packages at all, and its image carries the release.
-    case ${os_version:-} in 3.25) ;; *) echo 'SOURCE_BUILD_OS_VERSION must be 3.25 for Alpine Linux.' >&2; exit 2 ;; esac
-    case "$os_version:${SOURCE_BUILD_DISTRO:-}" in
-        3.25:|3.25:lyrical|3.25:rolling) distro=${SOURCE_BUILD_DISTRO:-rolling} ;;
-        *) echo 'Unsupported Alpine Linux/source distribution combination.' >&2; exit 2 ;;
-    esac
-fi
+distro=$(bash "$(dirname "${BASH_SOURCE[0]}")/resolve-source-target.sh")
 # The container image to run: "$os:$os_version" everywhere except openSUSE and Arch Linux,
 # whose published images are named after the distribution rather than the data/ id.
 base_image=$os:$os_version

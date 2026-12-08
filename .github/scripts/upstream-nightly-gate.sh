@@ -49,16 +49,12 @@ base=${UPSTREAM_NIGHTLY_BASE:-https://build.ros2.org}
 [[ $stale_hours =~ ^[0-9]+$ ]] || stale_hours=336
 override=''
 [[ ${SOURCE_BUILD_SKIP_UPSTREAM_GATE:-} == 1 ]] && override='manual override: SOURCE_BUILD_SKIP_UPSTREAM_GATE=1'
-# Derive the distribution the same way run-source-build.sh does when unset.
+# Derive the distribution through the single source of truth
+# (resolve-source-target.sh) when unset. An unknown combination yields an
+# empty distro, which the gate treats as "no matching job; continue".
 if [[ -z $distro ]]; then
-    case "$os:$os_version" in
-        ubuntu:22.04) distro=humble ;;
-        ubuntu:24.04|debian:bookworm) distro=jazzy ;;
-        ubuntu:26.04) distro=lyrical ;;
-        debian:trixie|fedora:44|opensuse:tumbleweed|arch:arch|alpine:3.25) distro=rolling ;;
-        fedora:43|opensuse:16.1) distro=lyrical ;;
-        *) distro='' ;;
-    esac
+    distro=$(SOURCE_BUILD_OS="$os" SOURCE_BUILD_OS_VERSION="$os_version" \
+        bash "$(dirname "${BASH_SOURCE[0]}")/resolve-source-target.sh" 2>/dev/null || true)
 fi
 # Decision state, filled by decide(), which never fails.  Both architectures
 # of an Ubuntu entry consult the same official job, so the decision itself is

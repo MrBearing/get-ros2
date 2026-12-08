@@ -87,35 +87,14 @@ jobs:
         with:
           persist-credentials: false
       - name: Select the source setup script
+        # The supported (OS, version, distro) combinations live in exactly one
+        # place: .github/scripts/resolve-source-target.sh. This step only asks
+        # it whether the combination is supported, so a new platform is added
+        # by editing that script, never a colon-joined case pattern here.
         env:
           INSTALLER_SOURCE: ${{ inputs.source }}
-          UBUNTU_VERSION: ${{ inputs.ubuntu }}
-          DEBIAN_CODENAME: ${{ inputs.debian }}
-          FEDORA_VERSION: ${{ inputs.fedora }}
-          OPENSUSE_RELEASE: ${{ inputs.opensuse }}
-          ARCH_RELEASE: ${{ inputs.arch }}
-          ALPINE_RELEASE: ${{ inputs.alpine }}
         run: |
-          # shellcheck disable=SC2195
-          # The case word joins workflow inputs that shellcheck cannot see,
-          # so it assumes each expansion is empty and claims the non-empty
-          # colon patterns can never match. At runtime the inputs come from
-          # env:, and the vectors upstream-nightly-gate.sh emits are exactly
-          # the combinations listed below (one input set, the rest empty).
-          case "$UBUNTU_VERSION:$DEBIAN_CODENAME:$FEDORA_VERSION:$OPENSUSE_RELEASE:$ARCH_RELEASE:$ALPINE_RELEASE" in
-            22.04:::::) ;;
-            24.04:::::) ;;
-            26.04:::::) ;;
-            :bookworm::::) ;;
-            :trixie::::) ;;
-            ::43:::) ;;
-            ::44:::) ;;
-            :::tumbleweed:) ;;
-            :::16.1:) ;;
-            ::::arch) ;;
-            :::::3.25) ;;
-            *) exit 1 ;;
-          esac
+          bash .github/scripts/resolve-source-target.sh > /dev/null
           mkdir -p _ci/source-input
           case "$INSTALLER_SOURCE" in
             repository)
@@ -180,26 +159,13 @@ jobs:
         run: bash .github/scripts/run-source-build.sh /workspace/_ci/source-input/setup-source.sh
       - name: Collect source revisions and build logs
         if: always()
-        env:
-          UBUNTU_VERSION: ${{ inputs.ubuntu }}
-          DEBIAN_CODENAME: ${{ inputs.debian }}
-          FEDORA_VERSION: ${{ inputs.fedora }}
-          OPENSUSE_RELEASE: ${{ inputs.opensuse }}
-          ARCH_RELEASE: ${{ inputs.arch }}
         run: |
-          case "$UBUNTU_VERSION:$DEBIAN_CODENAME:$FEDORA_VERSION:$OPENSUSE_RELEASE:$ARCH_RELEASE" in
-            22.04::::) distro=humble ;;
-            24.04::::) distro=jazzy ;;
-            26.04::::) distro=lyrical ;;
-            :bookworm::::) distro=jazzy ;;
-            :trixie::::) distro=rolling ;;
-            ::43:::) distro=lyrical ;;
-            ::44:::) distro=rolling ;;
-            :::tumbleweed:) distro=rolling ;;
-            :::16.1:) distro=lyrical ;;
-            ::::arch) distro=rolling ;;
-            *) exit 1 ;;
-          esac
+          # Same single source of truth as the "Select the source setup
+          # script" step: resolve-source-target.sh derives the distro from
+          # SOURCE_BUILD_OS / SOURCE_BUILD_OS_VERSION (job-level env). The
+          # fallback keeps the summary collection working even when the
+          # combination is unexpected, because this step runs with always().
+          distro=$(bash .github/scripts/resolve-source-target.sh 2>/dev/null || true)
           distro=${SOURCE_BUILD_DISTRO:-$distro}
           mkdir -p _ci/source-build
           for container in source-build source-build-prepare source-build-baseline source-build-auto source-build-low-memory source-build-normal source-build-no-cache source-build-cold source-build-warm; do

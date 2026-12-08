@@ -3,20 +3,8 @@
 set -euo pipefail
 os=${SOURCE_BUILD_OS:-ubuntu}
 os_version=${SOURCE_BUILD_OS_VERSION:-${UBUNTU_VERSION:-}}
-case "$os" in ubuntu|debian|fedora|opensuse|arch|alpine) ;; *) exit 2 ;; esac
-if [[ $os == ubuntu ]]; then
-    case ${os_version:-} in 22.04|24.04|26.04) ;; *) exit 2 ;; esac
-elif [[ $os == debian ]]; then
-    case ${os_version:-} in bookworm|trixie) ;; *) exit 2 ;; esac
-elif [[ $os == fedora ]]; then
-    case ${os_version:-} in 43|44) ;; *) exit 2 ;; esac
-elif [[ $os == opensuse ]]; then
-    case ${os_version:-} in tumbleweed|16.1) ;; *) exit 2 ;; esac
-elif [[ $os == arch ]]; then
-    case ${os_version:-} in arch) ;; *) exit 2 ;; esac
-else
-    case ${os_version:-} in 3.25) ;; *) exit 2 ;; esac
-fi
+# validate-and-resolve the combination through the single source of truth.
+bash "$(dirname "${BASH_SOURCE[0]}")/resolve-source-target.sh" > /dev/null
 case ${BUILD_ARCH:-} in amd64|arm64) ;; *) exit 2 ;; esac
 context=${1:?Usage: source-cache-key.sh CACHE_CONTEXT}
 namespace=$(sed -n 's/^namespace=//p' "$context")
