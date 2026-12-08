@@ -73,10 +73,11 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # No source-build job: rosdistro's rosdep database has Alpine entries for 429 keys
-  # but none for python3-flake8-quotes, python3-osrf-pycommon, python3-pytest-timeout,
-  # python3-typing-extensions, python3-types-pyyaml, clang, liblttng-ust-dev,
-  # pybind11-dev, acl, benchmark, and nlohmann-json-dev, all of which the demo
-  # dependency closure requires. rosdep install therefore stops before compilation.
+  # No source-build job: rosdistro's rosdep database has only a few hundred Alpine
+  # entries and none for python3-flake8-quotes, python3-osrf-pycommon,
+  # python3-pytest-timeout, python3-typing-extensions, python3-types-pyyaml, clang,
+  # liblttng-ust-dev, pybind11-dev, acl, benchmark, and nlohmann-json-dev, all of
+  # which the demo dependency closure requires. rosdep install therefore stops
+  # before compilation.
   # tests/alpine-rosdep-keys.sh tracks those keys weekly and fails once all resolve;
   # the driver, cache keys, and container image are already wired for alpine:3.25.
