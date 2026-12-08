@@ -148,22 +148,29 @@ for spec in '8|rhel|fedora|humble|Red Hat Enterprise Linux 8' \
             '9|centos|rhel fedora|jazzy|CentOS Stream 9' \
             '10|centos|rhel fedora|lyrical|CentOS Stream 10'; do
     IFS='|' read -r major os_id id_like distro pretty <<< "$spec"
-    for arch in x86_64 aarch64; do
-        reset "MOCK_ARCH_RHEL=$arch"
-        set_rhel_os "$major" "$os_id" "$id_like" "$pretty"
-        run_pipe 0 /bin/sh --yes
-        contains stdout "Detected: $pretty / $arch"
-        contains calls "ros-$distro-desktop"
-        contains calls 'ros2 --help'
-        contains calls 'epel-release-latest-'"$major"
-        contains calls 'crb enable'
-        contains calls 'dnf -y --allowerasing install curl langpacks-en glibc-langpack-en'
-        contains calls 'ros2-release-1.3.0-1.el.noarch.rpm'
-        absent calls 'apt-get'
-        absent calls 'locale-gen'
-        absent calls 'add-apt-repository'
-        pass "RHEL family installation: /bin/sh / $os_id $major / $arch"
-    done
+    reset "MOCK_ARCH_RHEL=x86_64"
+    set_rhel_os "$major" "$os_id" "$id_like" "$pretty"
+    run_pipe 0 /bin/sh --yes
+    contains stdout "Detected: $pretty / x86_64"
+    contains calls "ros-$distro-desktop"
+    contains calls 'ros2 --help'
+    contains calls 'epel-release-latest-'"$major"
+    contains calls 'crb enable'
+    contains calls 'dnf -y --allowerasing install curl langpacks-en glibc-langpack-en'
+    contains calls 'ros2-release-1.3.0-1.el.noarch.rpm'
+    absent calls 'apt-get'
+    absent calls 'locale-gen'
+    absent calls 'add-apt-repository'
+    pass "RHEL family installation: /bin/sh / $os_id $major / x86_64"
+    # The aarch64 binary repositories are empty upstream, so the installer must
+    # refuse before it changes anything (E_ARCH names x86_64 as the only option).
+    reset "MOCK_ARCH_RHEL=aarch64"
+    set_rhel_os "$major" "$os_id" "$id_like" "$pretty"
+    run 3 /bin/sh "$root/install.sh" --yes
+    contains stderr 'ERROR E_ARCH:'
+    contains stderr 'x86_64'
+    read_only
+    pass "RHEL aarch64 refused before changes: /bin/sh / $os_id $major"
 done
 
 reset MOCK_UID=1000

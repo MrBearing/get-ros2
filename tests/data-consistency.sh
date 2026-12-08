@@ -64,8 +64,14 @@ def distro_cap(name):
     return name.capitalize()
 
 
-def arch(pkg_mgr):
-    return "amd64 / arm64" if pkg_mgr == "apt" else "x86_64 / aarch64"
+def arch(pkg_mgr, row_id):
+    if pkg_mgr == "apt":
+        return "amd64 / arm64"
+    # The RHEL binary repositories publish x86_64 only (the aarch64 trees are
+    # empty upstream), so the RHEL rows name a single architecture.
+    if row_id == "rhel":
+        return "x86_64"
+    return "x86_64 / aarch64"
 
 
 def pkg_mgr_upper(pkg_mgr):
@@ -150,7 +156,7 @@ source = [row for row in platforms if supported(row) and row["mode"] in ("source
 # README "Supported environments" table.
 write("readme-binary.tsv", [
     f"| {os_label(row)} | {pkg_mgr_upper(row['pkg_mgr'])} | "
-    f"{distro_cap(row['distro'])} | {arch(row['pkg_mgr'])} |"
+    f"{distro_cap(row['distro'])} | {arch(row['pkg_mgr'], row['id'])} |"
     for row in binary
 ])
 
@@ -158,7 +164,7 @@ write("readme-binary.tsv", [
 write("html-binary.tsv", [
     f'<tr><th scope="row">{html_label(row)}</th>'
     f'<td><span class="distro">{distro_cap(row["distro"])}</span></td>'
-    f'<td>{pkg_mgr_upper(row["pkg_mgr"])}</td><td>{arch(row["pkg_mgr"])}</td></tr>'
+    f'<td>{pkg_mgr_upper(row["pkg_mgr"])}</td><td>{arch(row["pkg_mgr"], row["id"])}</td></tr>'
     for row in binary
 ])
 

@@ -24,8 +24,13 @@ detect_rhel() {
     command -v rpm >/dev/null 2>&1 || die E_PACKAGE_MANAGER 'rpm was not found. Run this installer in a standard RHEL-family environment.' 3
     ARCH=$(uname -m) || die E_DETECTION 'Unable to detect the package architecture.' 3
     case "$ARCH" in
-        x86_64|aarch64) ;;
-        *) die E_ARCH "Unsupported CPU architecture: $ARCH. A 64-bit RHEL installation (x86_64 or aarch64) is required." 3 ;;
+        x86_64) ;;
+        # packages.ros.org publishes the RHEL binary repositories for x86_64 only;
+        # the aarch64 trees exist but carry zero packages (verified 2026-12-08 for
+        # RHEL 8, 9, and 10), so an aarch64 install would fail late and confusingly.
+        aarch64)
+            die E_ARCH "RHEL on aarch64 is not supported: the official ROS 2 RPM repository publishes binary packages for x86_64 only. Run this installer on an x86_64 RHEL installation. Official instructions: https://docs.ros.org/en/rolling/Installation/RHEL-Install-RPMs.html" 3 ;;
+        *) die E_ARCH "Unsupported CPU architecture: $ARCH. A 64-bit x86_64 RHEL installation is required." 3 ;;
     esac
     report_platform "${PRETTY_NAME:-$(platform_field "$ROW" 11)}"
 }

@@ -1,6 +1,6 @@
 usage() {
     cat <<'USAGE'
-ROS 2 installer — Ubuntu LTS and RHEL 8/9/10 family (amd64 / arm64)
+ROS 2 installer — Ubuntu LTS (amd64 / arm64) and RHEL 8/9/10 family (x86_64)
 This is an UNOFFICIAL installer, not an official ROS 2 installer.
 Provided AS IS, WITHOUT WARRANTY OF ANY KIND.
 

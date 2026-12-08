@@ -120,13 +120,13 @@ A checksum verifies that the downloaded file matches the published checksum. It 
 | Ubuntu 22.04 LTS (jammy) | APT | Humble | amd64 / arm64 |
 | Ubuntu 24.04 LTS (noble) | APT | Jazzy | amd64 / arm64 |
 | Ubuntu 26.04 LTS (resolute) | APT | Lyrical | amd64 / arm64 |
-| RHEL 8, Rocky Linux 8, AlmaLinux 8 | DNF | Humble | x86_64 / aarch64 |
-| RHEL 9, Rocky Linux 9, AlmaLinux 9, CentOS Stream 9 | DNF | Jazzy | x86_64 / aarch64 |
-| RHEL 10, Rocky Linux 10, AlmaLinux 10, CentOS Stream 10 | DNF | Lyrical | x86_64 / aarch64 |
+| RHEL 8, Rocky Linux 8, AlmaLinux 8 | DNF | Humble | x86_64 |
+| RHEL 9, Rocky Linux 9, AlmaLinux 9, CentOS Stream 9 | DNF | Jazzy | x86_64 |
+| RHEL 10, Rocky Linux 10, AlmaLinux 10, CentOS Stream 10 | DNF | Lyrical | x86_64 |
 
 These mappings follow the [official ROS installation guidance](https://www.ros.org/blog/getting-started/) and [REP-2000](https://www.ros.org/reps/rep-2000.html) (checked on 2026-11-26). The default variant is `desktop`, which includes RViz and demos. Use `ros-base` for servers or containers that do not need GUI tools.
 
-On RHEL-family systems the installer enables EPEL and the CodeReady Builder repository, installs the official `ros2-release` repository package, and checks that every ROS 2 dependency is available before installing. CentOS Stream 9 and 10 are supported through the same RHEL repositories; CentOS 7 is not supported. The official ROS 2 RPM repository publishes Fedora packages for source builds only, and no binary metapackages, so `install.sh` refuses Fedora and [setup-source.sh](https://get-ros2.com/setup-source.sh) supports it instead. Debian is not supported for binary installation for the same reason, and is supported for [source builds](#build-ros-2-from-source) instead.
+On RHEL-family systems the installer enables EPEL and the CodeReady Builder repository, installs the official `ros2-release` repository package, and checks that every ROS 2 dependency is available before installing. CentOS Stream 9 and 10 are supported through the same RHEL repositories; CentOS 7 is not supported. Binary installation is **x86_64 only**: the official ROS 2 RPM repository publishes the RHEL aarch64 trees but they carry no packages, so `install.sh` refuses an aarch64 RHEL host before it changes anything. The official ROS 2 RPM repository publishes Fedora packages for source builds only, and no binary metapackages, so `install.sh` refuses Fedora and [setup-source.sh](https://get-ros2.com/setup-source.sh) supports it instead. Debian is not supported for binary installation for the same reason, and is supported for [source builds](#build-ros-2-from-source) instead.
 
 openSUSE Tumbleweed and openSUSE Leap 16.1 are **experimental source-build targets**: the official ROS 2 repository publishes no openSUSE packages at all, so `install.sh` refuses openSUSE and every ROS 2 package is built from source. The setup script installs the openSUSE development tools with `zypper` and the ROS 2 developer tools with `pip`, because the distribution publishes none of them.
 
