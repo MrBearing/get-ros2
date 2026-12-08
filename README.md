@@ -8,6 +8,16 @@ Visit [get-ros2.com](https://get-ros2.com/) for installation commands, supported
 
 **Provided AS IS, WITHOUT WARRANTY OF ANY KIND.**
 
+- [Usage](#usage)
+- [Verify the download](#verify-the-download)
+- [Supported environments](#supported-environments)
+- [Options](#options)
+- [After installation](#after-installation)
+- [Build ROS 2 from source](#build-ros-2-from-source)
+- [Errors and logs](#errors-and-logs)
+- [Repository layout](#repository-layout)
+- [License](#license)
+
 | OS | Repository CI | Published installer |
 | --- | --- | --- |
 | 22.04 | [![CI Ubuntu 22.04](https://github.com/MrBearing/get-ros2/actions/workflows/ci-ubuntu-22-04.yml/badge.svg?branch=main&event=push)](https://github.com/MrBearing/get-ros2/actions/workflows/ci-ubuntu-22-04.yml) | [![Published Ubuntu 22.04](https://github.com/MrBearing/get-ros2/actions/workflows/published-ubuntu-22-04.yml/badge.svg?branch=main)](https://github.com/MrBearing/get-ros2/actions/workflows/published-ubuntu-22-04.yml) |
@@ -152,7 +162,7 @@ curl -fsSL https://get-ros2.com/install.sh | sh -s -- --distro jazzy
 | `--with-dev-tools` | Also install `ros-dev-tools` |
 | `--dry-run` | Show planned commands without confirmation, sudo, network access, or file changes |
 | `-y`, `--yes` | Explicitly acknowledge the UNOFFICIAL / WITHOUT WARRANTY notice and skip the confirmation prompt |
-| `--help` | Show help |
+| `-h`, `--help` | Show help |
 
 ### Environment variables
 
@@ -435,16 +445,16 @@ contain the result, so the target OS containers never need a TOML parser. Regene
 python3 3.11+ (`tomllib`), which is a development and CI dependency only.
 
 ```sh
-sh build.sh            # regenerate the tables from data/, then install.sh and setup-source.sh
-sh build.sh --check    # fail if a generated script drifted from its fragments (generate first)
-python3 tools/generate_tables.py --check   # fail if a generated table is stale for data/
+sh build.sh                              # regenerate the tables from data/, then install.sh and setup-source.sh
+sh build.sh --check                      # fail if a generated script drifted from its fragments (generate first)
+python3 tools/generate_tables.py --check # fail if a generated table is stale for data/
 bash tests/build-scripts.sh
-bash tests/data-consistency.sh
-bash tests/workflows.sh                # needs python3 + PyYAML (skips without them)
-bash tests/rosdistro-targets.sh      # needs curl + network (skips without them)
-bash tests/bootstrap-checksums.sh    # needs curl + network (skips without them)
-bash tests/repo-liveness.sh          # needs curl + network (skips without them)
-bash tests/alpine-rosdep-keys.sh     # needs curl + network (skips without them)
+bash tests/data-consistency.sh           # needs python3 3.11+ (skips without it)
+bash tests/workflows.sh                  # needs python3 + PyYAML (skips without them)
+bash tests/rosdistro-targets.sh          # needs curl + network (skips without them)
+bash tests/bootstrap-checksums.sh        # needs curl + network (skips without them)
+bash tests/repo-liveness.sh              # needs curl + network (skips without them)
+bash tests/alpine-rosdep-keys.sh         # needs curl + network (skips without them)
 ```
 
 Edit fragments under `lib/` or tables under `data/`, then run `sh build.sh`; the generated
