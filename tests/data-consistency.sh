@@ -276,6 +276,12 @@ def oxford(names):
 
 install_names = distro_names("install")
 source_names = distro_names("source")
+# setup-windows.ps1 offers every supported distribution, install or source,
+# because the pixi binary procedure covers all of them. Keep first-seen order.
+windows_names = []
+for row in distros:
+    if row["status"] == "supported" and row["name"] not in windows_names:
+        windows_names.append(row["name"])
 variants = [row["variant"] for row in profiles]
 write("usage-lists.tsv", [
     f"install-distro-slash\t{join(install_names, ' / ')}",
@@ -286,6 +292,8 @@ write("usage-lists.tsv", [
     f"source-distro-pipe\t{join(source_names, '|')}",
     f"variant-slash\t{join(variants, ' / ')}",
     f"variant-pipe\t{join(variants, '|')}",
+    f"windows-union\t{join(windows_names, ' ')}",
+    f"windows-slash\t{join(windows_names, ' / ')}",
 ])
 
 # usage() "Supported:" lines: the substrings those lines must contain.
@@ -550,4 +558,24 @@ sed -n '/^platform_rolling_target() {/,/^}/p' "$root/lib/generated/platform-tabl
     awk -F"'" '/printf/ { print $2 "|" $(NF-1) }' | sort > "$work/rolling-generated.txt"
 same_rows "$work/rolling-generated.txt" "$work/rolling-targets.tsv" "rolling targets"
 pass "the generated rolling targets match data/platforms.toml"
+
+# 14. setup-windows.ps1 and the Windows e2e workflow offer exactly the
+# supported distributions from data/distros.toml. The pixi binary procedure
+# covers every distribution, so the union of install and source rows applies.
+ps1="$root/setup-windows.ps1"
+[ -f "$ps1" ] || fail "setup-windows.ps1 is missing"
+windows_union=$(sed -n 's/^windows-union\t//p' "$work/usage-lists.tsv")
+windows_slash=$(sed -n 's/^windows-slash\t//p' "$work/usage-lists.tsv")
+# The $ is literal PowerShell text; the backslash makes BRE match it.
+# shellcheck disable=SC2016
+ps1_list=$(sed -n 's/^\$KnownDistros = @(\(.*\))$/\1/p' "$ps1" | tr -d "'" | sed 's/, / /g')
+[ "$ps1_list" = "$windows_union" ] ||
+    fail "setup-windows.ps1 offers '$ps1_list', data/distros.toml says '$windows_union'"
+grep -qF -- "  -Distro NAME      $windows_slash (default: lyrical)" "$ps1" ||
+    fail "setup-windows.ps1 usage must list: $windows_slash"
+e2e=$(sed -n '/^        options:$/,/^$/p' "$root/.github/workflows/check-windows-e2e.yml" |
+    sed -n 's/^          - //p' | tr '\n' ' ' | sed 's/ $//')
+[ "$e2e" = "$windows_union" ] ||
+    fail "check-windows-e2e.yml offers '$e2e', data/distros.toml says '$windows_union'"
+pass "setup-windows.ps1 and the Windows e2e workflow offer the supported distributions"
 printf '# ok - %s checks\n' "$count"
