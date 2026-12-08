@@ -96,6 +96,12 @@ jobs:
           ARCH_RELEASE: ${{ inputs.arch }}
           ALPINE_RELEASE: ${{ inputs.alpine }}
         run: |
+          # shellcheck disable=SC2195
+          # The case word joins workflow inputs that shellcheck cannot see,
+          # so it assumes each expansion is empty and claims the non-empty
+          # colon patterns can never match. At runtime the inputs come from
+          # env:, and the vectors upstream-nightly-gate.sh emits are exactly
+          # the combinations listed below (one input set, the rest empty).
           case "$UBUNTU_VERSION:$DEBIAN_CODENAME:$FEDORA_VERSION:$OPENSUSE_RELEASE:$ARCH_RELEASE:$ALPINE_RELEASE" in
             22.04:::::) ;;
             24.04:::::) ;;
