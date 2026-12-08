@@ -40,8 +40,8 @@ if ! output=$(sh "$sandbox/build.sh" --check 2>&1); then
     printf '%s\n' "$output" >&2
     fail 'generated scripts must match lib/'
 fi
-printf '%s\n' "$output" | grep -q 'install.sh matches lib/' &&
-    printf '%s\n' "$output" | grep -q 'setup-source.sh matches lib/'
+grep -q 'install.sh matches lib/' <<< "$output" &&
+    grep -q 'setup-source.sh matches lib/' <<< "$output"
 pass 'generated scripts match the fragments in lib/'
 
 # 1b. A missing generated script fails --check with a clear message.
@@ -49,7 +49,7 @@ rm -f "$sandbox/install.sh"
 status=0
 output=$(sh "$sandbox/build.sh" --check 2>&1) || status=$?
 [ "$status" -eq 1 ] || fail "--check must fail on a missing script (got $status)"
-printf '%s\n' "$output" | grep -q 'install.sh is missing. Generate it first: sh build.sh'
+grep -q 'install.sh is missing. Generate it first: sh build.sh' <<< "$output"
 pass '--check reports a missing generated script'
 cp "$root/install.sh" "$sandbox/install.sh"
 
@@ -81,7 +81,7 @@ printf '\n# drift\n' >> "$sandbox/install.sh"
 status=0
 output=$(sh "$sandbox/build.sh" --check 2>&1) || status=$?
 [ "$status" -eq 1 ] || fail "--check must fail on a stale script (got $status)"
-printf '%s\n' "$output" | grep -q 'does not match the fragments'
+grep -q 'does not match the fragments' <<< "$output"
 pass '--check detects a script that drifted from lib/'
 cp "$root/install.sh" "$sandbox/install.sh"
 
@@ -93,7 +93,7 @@ mv "$sandbox/lib/bootstrap/report-platform.sh" "$sandbox/hidden.sh"
 status=0
 output=$(sh "$sandbox/build.sh" 2>&1) || status=$?
 [ "$status" -eq 1 ] || fail "a missing fragment must fail (got $status)"
-printf '%s\n' "$output" | grep -q 'Missing fragment: lib/bootstrap/report-platform.sh'
+grep -q 'Missing fragment: lib/bootstrap/report-platform.sh' <<< "$output"
 same_file "$sandbox/install.sh" "$root/install.sh" && same_file "$sandbox/setup-source.sh" "$root/setup-source.sh"
 for leftover in "$sandbox"/tmp/get-ros2-build.*; do
     [ -e "$leftover" ] && fail 'temporary files must be removed'
@@ -146,7 +146,7 @@ done
 # substitution would then SIGPIPE build.sh before assemble removes its temp file.
 check_output=$(sh "$sandbox/build.sh" --check)
 for table in platform-table.sh bootstrap-table.sh distro-table.sh profile-table.sh; do
-    printf '%s\n' "$check_output" | grep -q "lib/generated/$table is generator output" ||
+    grep -q "lib/generated/$table is generator output" <<< "$check_output" ||
         fail "--check must verify lib/generated/$table"
 done
 pass 'generated tables are present, banner-checked, and verified by --check'
@@ -165,7 +165,7 @@ printf '\n# drift\n' >> "$sandbox/lib/generated/distro-table.sh"
 status=0
 output=$(python3 "$sandbox/tools/generate_tables.py" --check 2>&1) || status=$?
 [ "$status" -eq 1 ] || fail "the generator must reject a hand-edited table (got $status)"
-printf '%s\n' "$output" | grep -q 'lib/generated/distro-table.sh does not match data/'
+grep -q 'lib/generated/distro-table.sh does not match data/' <<< "$output"
 pass 'generated tables are deterministic and stale tables are rejected'
 fi
 
@@ -179,7 +179,7 @@ sed -i 's/"ros-{distro}-desktop"/"ros-{distro} desktop"/' "$sandbox/data/profile
 status=0
 output=$(sh "$sandbox/build.sh" 2>&1) || status=$?
 [ "$status" -eq 1 ] || fail "malformed profile data must fail (got $status)"
-printf '%s\n' "$output" | grep -q "contains whitespace, which the installer would split"
+grep -q "contains whitespace, which the installer would split" <<< "$output"
 same_file "$sandbox/install.sh" "$root/install.sh"
 pass 'malformed profile data is rejected before it reaches a script'
 fi
@@ -192,7 +192,7 @@ rm -f "$sandbox/data/platforms.toml"
 status=0
 output=$(sh "$sandbox/build.sh" 2>&1) || status=$?
 [ "$status" -eq 1 ] || fail "missing data must fail (got $status)"
-printf '%s\n' "$output" | grep -q 'data/platforms.toml'
+grep -q 'data/platforms.toml' <<< "$output"
 same_file "$sandbox/install.sh" "$root/install.sh" && same_file "$sandbox/setup-source.sh" "$root/setup-source.sh"
 same_file "$sandbox/lib/generated/platform-table.sh" "$root/lib/generated/platform-table.sh"
 for leftover in "$sandbox"/tmp/get-ros2-build.*; do

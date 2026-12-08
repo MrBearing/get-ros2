@@ -23,7 +23,7 @@ else
     # PowerShell: no shebang, but every published script starts with the MIT
     # license comment; HTML error pages do not. Then parse without executing,
     # skipping the parse when pwsh is absent.
-    head -n 1 "$destination" | grep -q '^#'
+    grep -q '^#' <(head -n 1 "$destination")
     if command -v pwsh >/dev/null 2>&1; then
         # shellcheck disable=SC2016  # $_ is PowerShell's pipeline variable.
         PWSH_PARSE_TARGET=$(realpath "$destination") pwsh -NoProfile -NonInteractive -Command '

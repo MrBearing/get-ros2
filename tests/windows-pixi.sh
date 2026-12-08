@@ -323,9 +323,9 @@ pixi_latest=$(curl -fsS --max-time 30 -H 'Accept: application/vnd.github+json' \
     pixi_latest=""
 }
 if [ -n "$pixi_latest" ]; then
-    if ! printf '%s' "$pixi_latest" | grep -Fq '"name": "pixi-x86_64-pc-windows-msvc.zip"'; then
+    if ! grep -Fq '"name": "pixi-x86_64-pc-windows-msvc.zip"' <<< "$pixi_latest"; then
         echo "NOTE: pixi upstream contract check skipped (asset naming changed or response malformed)"
-    elif ! printf '%s' "$pixi_latest" | grep -Fq '"digest": "sha256:'; then
+    elif ! grep -Fq '"digest": "sha256:' <<< "$pixi_latest"; then
         echo "NOTE: pixi upstream contract check skipped (no digest published)"
     else
         pass 'pixi upstream still publishes a verifiable Windows asset'

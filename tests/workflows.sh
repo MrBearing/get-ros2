@@ -150,7 +150,7 @@ fi
 check() { # <tag> <what it protects>
     # Anchored: the tag must start a line, because CRON is a substring of
     # DUPLICATE-CRON and unanchored matching would cross-report them.
-    if printf '%s\n' "$problems" | grep -Eq -- "^$1( |$)"; then
+    if grep -Eq -- "^$1( |$)" <<< "$problems"; then
         printf '%s\n' "$problems" >&2
         fail "workflows violate $1"
     fi
@@ -216,7 +216,7 @@ expect_tag() { # <case> <tag> <description>
         printf '%s\n' "$out" >&2
         fail "fixture $1 passes but must fail"
     fi
-    if ! printf '%s\n' "$out" | grep -Eq -- "^$2( |$)"; then
+    if ! grep -Eq -- "^$2( |$)" <<< "$out"; then
         printf '%s\n' "$out" >&2
         fail "fixture $1 must report $2"
     fi

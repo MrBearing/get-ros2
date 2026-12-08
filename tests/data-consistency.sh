@@ -373,13 +373,13 @@ row_count=$(wc -l < "$work/readme-badges.txt")
 while IFS=$'\t' read -r key ci published; do
     row=$(grep "^| $key |" "$work/readme-badges.txt" || true)
     [ -n "$row" ] || fail "README badge table has no row for: $key"
-    printf '%s\n' "$row" | grep -q "workflows/$ci/badge.svg" ||
+    grep -q "workflows/$ci/badge.svg" <<< "$row" ||
         fail "README badge row '$key' does not link to $ci"
     if [ "$published" = "source-only" ]; then
-        printf '%s\n' "$row" | grep -q 'Source build only' ||
+        grep -q 'Source build only' <<< "$row" ||
             fail "README badge row '$key' must say 'Source build only'"
     else
-        printf '%s\n' "$row" | grep -q "workflows/$published/badge.svg" ||
+        grep -q "workflows/$published/badge.svg" <<< "$row" ||
             fail "README badge row '$key' does not link to $published"
     fi
 done < "$work/badges.tsv"
@@ -530,10 +530,10 @@ while IFS=$'\t' read -r needle marker; do
     line=$(grep -F -- "$needle" "$work/usage-source-lines.txt" | head -1 || true)
     [ -n "$line" ] || fail "setup-source.sh usage() 'Supported:' omits: $needle"
     if [ "$marker" = default ]; then
-        printf '%s\n' "$line" | grep -qF 'Rolling (default)' ||
+        grep -qF 'Rolling (default)' <<< "$line" ||
             fail "setup-source.sh usage() must mark Rolling as the default: $needle"
     elif [ "$marker" = explicit ]; then
-        printf '%s\n' "$line" | grep -qF 'explicit' ||
+        grep -qF 'explicit' <<< "$line" ||
             fail "setup-source.sh usage() must require an explicit selection: $needle"
     fi
 done < "$work/usage-source.tsv"
