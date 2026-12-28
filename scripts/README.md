@@ -109,13 +109,13 @@ surviving into the output fails the build.
 | `#@pkg_dispatch@` | one `pkg_<op>` dispatcher per operation | OS entries, `PKG_OPS` |
 | `#@pkg_repository_dispatch@` | `setup_repository` dispatcher | OS entries |
 
-## Adding a supported release (same OS, e.g. Ubuntu 28.04)
+## Adding a supported release (same OS)
 
 1. `config/platforms.yaml`: add a release entry under the OS's `releases`
    (`version`, `distro`, `codename`, `repository_config_sha256`,
-   `status: supported`, and `rolling: true` for the Rolling host). **Quote
-   `version`** — an unquoted `28.04` would be read as a number and lose
-   digits. `repository_config_sha256` is the SHA-256 of the repository
+   and `status: supported`).
+   **Quote `version`** — for example, `"26.04"` must remain a string so its
+   trailing zero is preserved. `repository_config_sha256` is the SHA-256 of the repository
    configuration package (the distribution-specific `ros2-apt-source`-style
    package that configures the ROS 2 repository and signing keys); it must
    be the real published checksum — verify it before committing (see
@@ -127,9 +127,10 @@ surviving into the output fails the build.
 4. Update `README.md` tables — but never touch the
    `<!-- BEGIN verify-* -->` marked blocks; `tests/verify-download.sh` parses them.
 
-## Adding a new OS (mechanism, not yet exercised)
+## Adding a new OS (partial mechanism, not yet exercised)
 
-The layer structure is ready, but only Ubuntu/apt is implemented so far:
+Only the package-manager seam and config tables are table-driven. Platform
+detection is still Ubuntu-specific and needs an OS-specific implementation:
 
 1. `config/platforms.yaml`: add a `platforms` entry with `id`, `display`,
    `pkg_mgr`, `architectures`, and `releases`. `<pkg_mgr>` must be a name
@@ -138,11 +139,13 @@ The layer structure is ready, but only Ubuntu/apt is implemented so far:
    `PKG_OPS` (`update`, `install`, `upgrade`, `enable_repository`) plus
    `<mgr>_setup_repository` (configure the ROS 2 repository). Model it on
    `scripts/pkgmgr/apt/` and add its entries to `config/manifest.yaml`.
-3. `scripts/bootstrap/detect-platform-*.sh`: add a `/etc/os-release` `$ID`
-   branch for the OS. `PKG_MGR` is set automatically from the OS entry via the
-   `#@pkg_mgr_case@` marker, so no per-OS dispatch code is written by hand.
-4. Derived messages (unsupported-OS text, usage lists, the dispatcher) come
-   from the config tables; only genuinely OS-specific text needs new fragments.
+3. `scripts/bootstrap/detect-platform-*.sh`: implement a `/etc/os-release`
+   `$ID` branch, architecture detection, package-manager prerequisites, and
+   OS-specific diagnostics. Today these fragments reject non-Ubuntu systems
+   and call apt/dpkg directly. `#@pkg_mgr_case@` configures the dispatcher
+   after detection, but does not replace the detection branch.
+4. Update OS-specific usage and unsupported-platform messages. Only the
+   package-manager dispatcher and platform data tables are config-derived.
 5. `sh build.sh && bash tests/build-scripts.sh`, then per-OS suites under
    `tests/` in a real container for that OS.
 

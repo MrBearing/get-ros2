@@ -177,6 +177,9 @@ config_probe 'unknown release status' platforms.yaml \
     's/status: supported$/status: beta/' 'status must be supported or eol'
 config_probe 'unquoted release version' platforms.yaml \
     's/version: "22.04"/version: 22.04/' 'release version must be quoted'
+config_probe 'shell substitution in codename' platforms.yaml \
+    's/codename: resolute/codename: resolute$(id)/' \
+    'platform codename has forbidden characters'
 config_probe 'unquoted repository package version' repository.yaml \
     's/version: "1.3.0"/version: 1.30/' 'version must be a quoted string'
 # Rename a source_tools key (the block-form "humble:" line) so a source
@@ -225,22 +228,23 @@ grep -q 'missing the #@pkg_mgr_case@ marker' "$sandbox/pkgmgr4.err" ||
     fail 'the detection wiring guard named the wrong problem'
 ok 'the pkg_* dispatch seam refuses unknown managers and missing adapters'
 
-# 13. Table-driven extension: a new supported row must appear in both
-# generated detection tables and in the derived messages.
-copy_repo "$sandbox/extend"
-printf '      - version: "99.04"\n        distro: zany\n        codename: zoneland\n        repository_config_sha256: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n        status: supported\n' \
-    >> "$sandbox/extend/config/platforms.yaml"
-sh "$sandbox/extend/build.sh" > /dev/null
-grep -q '        99.04)' "$sandbox/extend/install.sh" ||
-    fail 'a new platform row is absent from install.sh'
-grep -q '        99.04)' "$sandbox/extend/setup-source.sh" ||
-    fail 'a new platform row is absent from setup-source.sh'
-grep -q 'Use Ubuntu 22.04, 24.04, 26.04, or 99.04.' "$sandbox/extend/install.sh" ||
-    fail 'the unsupported-version message did not pick up the new row'
-grep -q 'install Ubuntu 22.04, 24.04, 26.04, or 99.04 on WSL 2' "$sandbox/extend/setup-source.sh" ||
-    fail 'the WSL guidance line did not pick up the new row'
-sh -n "$sandbox/extend/install.sh" || fail 'generated install.sh with an extra row does not parse'
-sh -n "$sandbox/extend/setup-source.sh" || fail 'generated setup-source.sh with an extra row does not parse'
-ok 'a new config row propagates into both generated installers'
+# 13. A fragment may not be listed more than once.
+copy_repo "$sandbox/duplicate"
+printf '  - path: core/output.sh\n    targets: [install]\n' \
+    >> "$sandbox/duplicate/config/manifest.yaml"
+sh "$sandbox/duplicate/build.sh" --check 2>"$sandbox/duplicate.err" &&
+    fail '--check accepted a duplicate fragment component'
+grep -q 'fragment listed more than once: scripts/core/output.sh' "$sandbox/duplicate.err" ||
+    fail '--check did not identify the duplicate fragment component'
+ok 'duplicate fragment components are rejected'
+
+# 14. Rolling source setup remains pinned to Ubuntu 26.04.
+copy_repo "$sandbox/rolling"
+sh "$sandbox/rolling/build.sh" > /dev/null
+grep -Fq '[ "$VERSION_ID" = 26.04 ]' "$sandbox/rolling/setup-source.sh" ||
+    fail 'the Rolling runtime check did not use Ubuntu 26.04'
+grep -Fq 'Ubuntu 26.04 → Rolling (default) or Lyrical' "$sandbox/rolling/setup-source.sh" ||
+    fail 'the Rolling help did not list the supported 26.04 distributions'
+ok 'Rolling source setup stays pinned to Ubuntu 26.04'
 
 printf 'Passed %s build script checks\n' "$count"

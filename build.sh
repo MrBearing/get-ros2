@@ -86,8 +86,7 @@ platform_data=$(yq -r '
         ($os.releases[] |
             if .status == "supported" then
                 "platform_row " + $os.id + " " + .version + " " + .distro + " " +
-                .codename + " " + .repository_config_sha256 + " supported" +
-                (if .rolling then " rolling" else "" end)
+                .codename + " " + .repository_config_sha256 + " supported"
             elif .status == "eol" then
                 "platform_row " + $os.id + " " + .version + " - - - eol " + .message
             else "BAD_STATUS " + $os.id + " " + .version + " " + (.status | tostring)
@@ -149,6 +148,8 @@ CONFIGROWS
 case $repo_config_version in
     *"'"* | *'"'* | *'\'*)
         fail "forbidden quote character in repository configuration package version: $repo_config_version" ;;
+    *[!A-Za-z0-9._+-]*)
+        fail "repository configuration package version has forbidden characters: $repo_config_version" ;;
 esac
 
 os_exists() {
@@ -223,13 +224,6 @@ supported_version_list() {
         ' | join_comma_or
 }
 
-rolling_version=$(printf '%s\n' "$platform_data" |
-    awk '
-        { kind = $1 }
-        kind != "platform_row" { next }
-        $7 == "supported" && $8 == "rolling" { printf "%s", $3 }
-    ')
-
 distro_names() {
     # Names (config order) carrying the given flag: install | source.
     printf '%s\n' "$distro_data" |
@@ -255,6 +249,18 @@ validate_config() {
             os_row)
                 [ "$#" -eq 3 ] ||
                     fail "os_row takes exactly <id> <display name> <pkg mgr>: $row"
+                case $1 in
+                    *[!A-Za-z0-9._-]*)
+                        fail "os id has forbidden characters: $1" ;;
+                esac
+                case $2 in
+                    *[!A-Za-z0-9._-]*)
+                        fail "os display name has forbidden characters: $2" ;;
+                esac
+                case $3 in
+                    *[!A-Za-z0-9._-]*)
+                        fail "package manager has forbidden characters: $3" ;;
+                esac
                 case " $PLATFORM_PKG_MGRS " in
                     *" $3 "*) ;;
                     *) fail "os_row $1 uses unknown pkg mgr: $3" ;;
@@ -264,6 +270,18 @@ validate_config() {
                 [ "$#" -ge 6 ] || fail "platform_row needs at least 6 fields: $row"
                 p_id=$1; p_version=$2; p_distro=$3; p_codename=$4; p_sha=$5; p_status=$6
                 shift 6
+                case $p_version in
+                    *[!0-9.]* | .* | *.)
+                        fail "platform version has forbidden characters: $p_id $p_version" ;;
+                esac
+                case $p_distro in
+                    *[!A-Za-z0-9._-]*)
+                        fail "platform distro has forbidden characters: $p_id $p_version" ;;
+                esac
+                case $p_codename in
+                    *[!A-Za-z0-9._-]*)
+                        fail "platform codename has forbidden characters: $p_id $p_version" ;;
+                esac
                 os_exists "$p_id" || fail "platform_row for unknown os id: $p_id"
                 if grep -Fxq "$p_id $p_version" "$seen_versions"; then
                     fail "duplicate platform row: $p_id $p_version"
@@ -281,9 +299,7 @@ validate_config() {
                             fail "supported row needs distro and codename: $p_id $p_version"
                         case "$#" in
                             0) ;;
-                            1) [ "$1" = rolling ] ||
-                                    fail "unknown platform_row flag: $p_id $p_version $1" ;;
-                            *) fail "too many platform_row flags: $p_id $p_version" ;;
+                            *) fail "platform_row has unexpected flags: $p_id $p_version" ;;
                         esac
                         ;;
                     eol)
@@ -296,6 +312,13 @@ validate_config() {
             arch_row)
                 [ "$#" -ge 3 ] || fail "arch_row needs <id> <arch>...: $row"
                 os_exists "$1" || fail "arch_row for unknown os id: $1"
+                shift
+                for arch in "$@"; do
+                    case $arch in
+                        *[!A-Za-z0-9._-]*)
+                            fail "architecture has forbidden characters: $arch" ;;
+                    esac
+                done
                 ;;
             *) fail "unknown row kind in platforms table: $kind" ;;
         esac
@@ -405,9 +428,6 @@ validate_cross_references() {
         [ "$skip" -eq 1 ] ||
             fail "source distro $distro must match exactly one skip_keys row (found $skip)"
     done < "$tmpdist"
-    if distro_names source | grep -qx rolling && [ -z "$rolling_version" ]; then
-        fail 'distro rolling is offered but no platform row carries the rolling flag'
-    fi
     rm -f "$tmpdist"
 }
 
@@ -443,6 +463,22 @@ validate_pkg_adapters
 # ------------------------------------------------------------ rendering ---
 
 check_manifests() {
+    manifest_error=$(printf '%s\n' "$manifest_rows" |
+        awk '
+            {
+                path = $2
+                path_count[path]++
+                if (path_count[path] == 2)
+                    printf "fragment listed more than once: scripts/%s\n", path
+                for (i = 3; i <= NF; i++) {
+                    key = path SUBSEP $i
+                    target_count[key]++
+                    if (target_count[key] == 2)
+                        printf "fragment target listed more than once: scripts/%s (%s)\n", path, $i
+                }
+            }
+        ')
+    [ -z "$manifest_error" ] || fail "$manifest_error"
     ALL_FRAGMENTS=$(printf '%s\n' $install_fragments $source_fragments | tr '\n' ' ')
     for fragment in $ALL_FRAGMENTS; do
         [ -f "$SCRIPTS/$fragment" ] ||
@@ -613,9 +649,6 @@ render_line() {
             *'#@wsl_versions@'*)
                 line=$(inline_replace "$line" '#@wsl_versions@' \
                     "$(supported_version_list ubuntu)")
-                continue ;;
-            *'#@rolling_version@'*)
-                line=$(inline_replace "$line" '#@rolling_version@' "$rolling_version")
                 continue ;;
             *'#@repository_version@'*)
                 line=$(inline_replace "$line" '#@repository_version@' "$repo_config_version")

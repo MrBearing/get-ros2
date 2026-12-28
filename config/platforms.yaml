@@ -24,9 +24,8 @@
 #                           config/repository.yaml). The installer verifies
 #                           this checksum before installing it, so it is the
 #                           trust anchor for the whole installation.
-#       status              supported (optional flag: rolling marks the
-#                           release that also hosts the Rolling source build)
-#                           or eol (with message naming the successor)
+#       status              supported or eol (with message naming the
+#                           successor)
 #
 # Values must not contain a single quote, a double quote, or a backslash
 # (build.sh refuses them: they would break the generated shell).
@@ -58,7 +57,6 @@ platforms:
         codename: resolute
         repository_config_sha256: e70bc980395f4a3b366b9c5e7f8f9b4d63a4064fb115f6ff3bc52f7faa02ef69
         status: supported
-        rolling: true
       - version: "20.04"
         status: eol
         message: ROS 2 Foxy for Ubuntu 20.04 has reached end of life. Upgrade to a supported Ubuntu LTS release before running this installer.
