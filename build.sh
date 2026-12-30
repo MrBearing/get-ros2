@@ -357,7 +357,7 @@ PLATFORMROWS
             distro_tools)
                 [ "$#" -ge 2 ] || fail "distro_tools needs <pattern> <package>...: $row"
                 case $1 in
-                    *[!A-Za-z0-9._-|]*)
+                    *[!A-Za-z0-9._\|-]*)
                         fail "distro_tools pattern has forbidden characters: $1" ;;
                 esac
                 shift
@@ -371,7 +371,7 @@ PLATFORMROWS
             skip_keys)
                 [ "$#" -ge 2 ] || fail "skip_keys needs <pattern> <key>...: $row"
                 case $1 in
-                    *[!A-Za-z0-9._-|]*)
+                    *[!A-Za-z0-9._\|-]*)
                         fail "skip_keys pattern has forbidden characters: $1" ;;
                 esac
                 shift
