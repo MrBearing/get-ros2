@@ -79,23 +79,22 @@ PKG_OPS='update install upgrade enable_repository'
 # strict helpers below turn those into named build failures.
 
 platform_data=$(yq -r '
-    .platforms[] as $os |
-    if ($os.releases | type) != "!!seq" then
-        "NO_RELEASES " + $os.id
-    else
-        ($os.releases[] |
-            if .status == "supported" then
-                "platform_row " + $os.id + " " + .version + " " + .distro + " " +
-                .codename + " " + .repository_config_sha256 + " supported"
-            elif .status == "eol" then
-                "platform_row " + $os.id + " " + .version + " - - - eol " + .message
-            else "BAD_STATUS " + $os.id + " " + .version + " " + (.status | tostring)
-            end)
-    end,
-    .platforms[] | "os_row " + .id + " " + .display + " " + .pkg_mgr,
-    .platforms[] | "arch_row " + .id + " " + (.architectures | join(" "))
+    (.platforms[] as $os |
+        if ($os.releases | type) != "!!seq" then
+            "NO_RELEASES " + $os.id
+        else
+            ($os.releases[] |
+                if .status == "supported" then
+                    "platform_row " + $os.id + " " + .version + " " + .distro + " " +
+                    .codename + " " + .repository_config_sha256 + " supported"
+                elif .status == "eol" then
+                    "platform_row " + $os.id + " " + .version + " - - - eol " + .message
+                else "BAD_STATUS " + $os.id + " " + .version + " " + (.status | tostring)
+                end)
+        end),
+    (.platforms[] | "os_row " + .id + " " + .display + " " + .pkg_mgr),
+    (.platforms[] | "arch_row " + .id + " " + (.architectures | join(" ")))
 ' "$CONFIG/platforms.yaml" 2>/dev/null) ||
-    fail 'config/platforms.yaml: cannot read platforms[] (need id, display, pkg_mgr, architectures, releases)'
 [ -n "$platform_data" ] ||
     fail 'config/platforms.yaml: missing or empty platforms[] list'
 distro_rows=$(yq -r '.distributions[] | "distro_row " + .name + " " + (.targets | join(" "))' \
