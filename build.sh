@@ -253,6 +253,8 @@ validate_config() {
                     *[!A-Za-z0-9._-]*)
                         fail "os id has forbidden characters: $1" ;;
                 esac
+                [ "$(printf '%s\n' "$platform_data" | grep -Ec "^os_row $1( |\$)")" -eq 1 ] ||
+                    fail "duplicate os_row id: $1"
                 case $2 in
                     *[!A-Za-z0-9._-]*)
                         fail "os display name has forbidden characters: $2" ;;
@@ -402,6 +404,14 @@ validate_cross_references() {
             ' ||
             fail "install distro $distro has no supported platform row"
     done < "$tmpdist"
+    # Supported platform rows may only name distros the installer promises.
+    while read -r distro; do
+        [ -n "$distro" ] || continue
+        grep -Fxq "$distro" "$tmpdist" ||
+            fail "supported platform row names distro $distro, which is not an install distro"
+    done <<PLATFORMDISTROS
+$(printf '%s\n' "$platform_data" | awk '$1 == "platform_row" && $7 == "supported" { print $4 }' | sort -u)
+PLATFORMDISTROS
     # Source distros need exactly one distro_tools row and one skip_keys row
     # (case-pattern alternation: lyrical|rolling).
     distro_names source > "$tmpdist"
@@ -443,9 +453,21 @@ validate_pkg_adapters() {
             grep -q "^${mgr}_${op}()" "$adapter" ||
                 fail "adapter scripts/pkgmgr/$mgr/$mgr.sh is missing ${mgr}_${op}()"
         done
-        find "$SCRIPTS/pkgmgr/$mgr" -name '*.sh' -exec grep -l \
-            "^${mgr}_setup_repository()" {} + | grep -q . ||
-            fail "pkg mgr $mgr never defines ${mgr}_setup_repository() under scripts/pkgmgr/$mgr/"
+        # The generated scripts only contain their own target's fragments,
+        # so each target must define the function in one of those.
+        for target in install source; do
+            defined=
+            for fragment in $(fragments_for "$target"); do
+                case $fragment in
+                    "pkgmgr/$mgr/"*)
+                        if grep -q "^${mgr}_setup_repository()" "$SCRIPTS/$fragment" 2>/dev/null; then
+                            defined=1
+                        fi ;;
+                esac
+            done
+            [ -n "$defined" ] ||
+                fail "pkg mgr $mgr never defines ${mgr}_setup_repository() in a $target fragment under scripts/pkgmgr/$mgr/"
+        done
     done
     # Each entry point must derive PKG_MGR from the os_row table so the
     # dispatcher is always configured before any pkg_* call runs.
@@ -479,6 +501,11 @@ check_manifests() {
             }
         ')
     [ -z "$manifest_error" ] || fail "$manifest_error"
+    for target in install source; do
+        first=$(fragments_for "$target" | head -n 1)
+        [ "$first" = "core/header-$target.sh" ] ||
+            fail "first $target fragment must be core/header-$target.sh, found: $first"
+    done
     ALL_FRAGMENTS=$(printf '%s\n' $install_fragments $source_fragments | tr '\n' ' ')
     for fragment in $ALL_FRAGMENTS; do
         [ -f "$SCRIPTS/$fragment" ] ||

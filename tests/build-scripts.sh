@@ -193,6 +193,12 @@ config_probe 'distro without a skip_keys entry' distros.yaml \
 config_probe 'distro with two tool entries' distros.yaml \
     '/^  lyrical|rolling:$/i\  lyrical:\n    - python3-mypy' \
     'lyrical must match exactly one distro_tools row (found 2)'
+config_probe 'duplicate os id' platforms.yaml \
+    '$a\  - id: ubuntu\n    display: Ubuntu\n    pkg_mgr: apt\n    architectures: [amd64]\n    releases:\n      - version: "28.04"\n        status: eol\n        message: gone' \
+    'duplicate os_row id: ubuntu'
+config_probe 'supported release for a source-only distro' platforms.yaml \
+    '$a\      - version: "28.04"\n        distro: rolling\n        codename: future\n        repository_config_sha256: e70bc980395f4a3b366b9c5e7f8f9b4d63a4064fb115f6ff3bc52f7faa02ef69\n        status: supported' \
+    'which is not an install distro'
 # A structural rename (dropping the distributions key) is caught by the
 # empty-row guard.
 config_probe 'missing distributions key' distros.yaml \
@@ -226,6 +232,13 @@ sh "$sandbox/pkgmgr4/build.sh" --check >/dev/null 2>"$sandbox/pkgmgr4.err" &&
     fail 'a detect fragment without the pkg_mgr_case marker was accepted'
 grep -q 'missing the #@pkg_mgr_case@ marker' "$sandbox/pkgmgr4.err" ||
     fail 'the detection wiring guard named the wrong problem'
+copy_repo "$sandbox/pkgmgr5"
+sed -i '/^apt_setup_repository()/,/^}/d' \
+    "$sandbox/pkgmgr5/scripts/pkgmgr/apt/repository-source.sh"
+sh "$sandbox/pkgmgr5/build.sh" --check >/dev/null 2>"$sandbox/pkgmgr5.err" &&
+    fail 'a target without its own apt_setup_repository() was accepted'
+grep -q 'in a source fragment' "$sandbox/pkgmgr5.err" ||
+    fail 'the per-target repository guard named the wrong problem'
 ok 'the pkg_* dispatch seam refuses unknown managers and missing adapters'
 
 # 13. A fragment may not be listed more than once.
@@ -237,6 +250,17 @@ sh "$sandbox/duplicate/build.sh" --check 2>"$sandbox/duplicate.err" &&
 grep -q 'fragment listed more than once: scripts/core/output.sh' "$sandbox/duplicate.err" ||
     fail '--check did not identify the duplicate fragment component'
 ok 'duplicate fragment components are rejected'
+
+# 13b. Each entry point must start with its own header.
+copy_repo "$sandbox/header"
+sed -i '/path: core\/header-install.sh/,+1d' "$sandbox/header/config/manifest.yaml"
+sed -i '/path: core\/output.sh/{n;s|$|\n  - path: core/header-install.sh\n    targets: [install]|}' \
+    "$sandbox/header/config/manifest.yaml"
+sh "$sandbox/header/build.sh" --check 2>"$sandbox/header.err" &&
+    fail '--check accepted a manifest whose first fragment is not the header'
+grep -q 'first install fragment must be core/header-install.sh' "$sandbox/header.err" ||
+    fail '--check did not report the misplaced header'
+ok 'the entry-point header must be the first fragment'
 
 # 14. Rolling source setup remains pinned to Ubuntu 26.04.
 copy_repo "$sandbox/rolling"
