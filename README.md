@@ -301,6 +301,10 @@ External commands run with `LC_ALL=C`. The installer examines the failed step's 
 
 Exit codes: `0` for success, `1` for an operation failure, `2` for invalid arguments, `3` for an unsupported environment, `4` for a failed privilege precheck, `5` for missing or declined confirmation, and `129/130/143` for HUP/INT/TERM interruptions. APT updates stop even if only some repositories fail. A command failure is preserved even when `tee` succeeds in the output pipeline.
 
+## Development
+
+`install.sh` and `setup-source.sh` at the repository root are generated. Edit the fragments under `scripts/` or the tables under `config/`, then run `sh build.sh` and commit the result together with your change. See [`scripts/README.md`](scripts/README.md) for the layout, the marker reference, and how to add a supported release or a new operating system.
+
 ## License
 
 This project is licensed under the [MIT License](LICENSE).

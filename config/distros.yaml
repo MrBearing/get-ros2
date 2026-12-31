@@ -1,0 +1,67 @@
+# ROS 2 distribution table: read by build.sh (via yq) only, never at runtime.
+#
+# Structure:
+#   distributions[]         one entry per ROS 2 distribution, in display
+#                           order for generated messages
+#     name                  distribution name (letters, digits, dot, dash,
+#                           underscore)
+#     targets               which entry points offer it: install
+#                           (install.sh --distro whitelist) and/or source
+#                           (setup-source.sh's)
+#     tools                 per-distro apt packages installed on top of the
+#                           shared source-build prerequisites by
+#                           setup-source.sh. Required for every distribution
+#                           with the source target. A key holding multiple
+#                           names (e.g. lyrical|rolling below) is a shell
+#                           case pattern: letters, digits, dash, underscore,
+#                           and | only.
+#     skip_keys             keys passed to rosdep --skip-keys in the printed
+#                           next-steps recipe. Same case-pattern keys as
+#                           tools; required for every source distribution.
+
+distributions:
+  - name: rolling
+    targets: [source]
+  - name: humble
+    targets: [install, source]
+  - name: jazzy
+    targets: [install, source]
+  - name: lyrical
+    targets: [install, source]
+
+source_tools:
+  humble:
+    - python3-flake8-docstrings
+    - python3-flake8-blind-except
+    - python3-flake8-builtins
+    - python3-flake8-class-newline
+    - python3-flake8-comprehensions
+    - python3-flake8-deprecated
+    - python3-flake8-import-order
+    - python3-flake8-quotes
+    - python3-pytest-repeat
+    - python3-pytest-rerunfailures
+  jazzy:
+    - python3-mypy
+    - python3-pytest
+    - python3-pytest-mock
+    - python3-pytest-repeat
+    - python3-pytest-rerunfailures
+    - python3-pytest-runner
+    - python3-pytest-timeout
+    - python3-flake8-blind-except
+    - python3-flake8-class-newline
+    - python3-flake8-deprecated
+  lyrical|rolling:
+    - python3-mypy
+    - python3-pytest
+    - python3-pytest-mock
+    - python3-pytest-repeat
+    - python3-pytest-rerunfailures
+    - python3-pytest-runner
+    - python3-pytest-timeout
+
+rosdep_skip_keys:
+  humble: [fastcdr, rti-connext-dds-6.0.1, urdfdom_headers]
+  jazzy: [fastcdr, rti-connext-dds-6.0.1, urdfdom_headers]
+  lyrical|rolling: [fastcdr, rti-connext-dds-7.7.0, urdfdom_headers]

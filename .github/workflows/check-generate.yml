@@ -1,0 +1,39 @@
+name: Check generated scripts
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generate:
+    name: Generator and fragment contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify the committed scripts match the fragments
+        run: sh build.sh --check
+      - name: Regenerate and diff against the committed bytes
+        run: |
+          sh build.sh
+          git diff --exit-code -- install.sh setup-source.sh
+      - name: Parse and lint the generated scripts
+        run: |
+          sh -n install.sh
+          sh -n setup-source.sh
+          shellcheck --shell=sh install.sh setup-source.sh
+          shellcheck --shell=sh build.sh
+          shellcheck --shell=bash tests/build-scripts.sh
+      - name: Run the generator contract suite
+        run: bash tests/build-scripts.sh

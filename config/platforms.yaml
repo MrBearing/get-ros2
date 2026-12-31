@@ -1,0 +1,62 @@
+# Platform table: read by build.sh (via yq) only, never at runtime.
+#
+# Structure:
+#   platforms[]             one entry per supported operating system family
+#     id                    matched against ID from /etc/os-release
+#     display               human-readable name used in messages
+#     pkg_mgr               adapter under scripts/pkgmgr/<pkg_mgr>/ that the
+#                           generated pkg_* dispatch routes to; build.sh only
+#                           accepts names listed in PLATFORM_PKG_MGRS
+#     architectures[]       CPU architectures accepted for this OS, in
+#                           display order
+#     releases[]            one entry per supported OS release, in display
+#                           order; version is matched against VERSION_ID
+#       version             ALWAYS QUOTE IT: unquoted YAML would read 22.04
+#                           as the number 22.04 and lose trailing zeros
+#       distro              the ROS 2 release whose packages are built for it
+#       codename            cross-checked against VERSION_CODENAME
+#       repository_config_sha256
+#                           SHA-256 of the repository configuration package:
+#                           the distribution-specific package that installs
+#                           the ROS 2 package repository and its signing
+#                           keys (for apt this is ros2-apt-source, published
+#                           per release in the GitHub release pinned by
+#                           config/repository.yaml). The installer verifies
+#                           this checksum before installing it, so it is the
+#                           trust anchor for the whole installation.
+#       status              supported or eol (with message naming the
+#                           successor)
+#
+# Values must not contain a single quote, a double quote, or a backslash
+# (build.sh refuses them: they would break the generated shell).
+#
+# Adding a release: append one entry under releases (and convert a retired
+# one to eol); the detection table, the unsupported-version message, and the
+# Windows/WSL guidance line update automatically.
+
+platforms:
+  - id: ubuntu
+    display: Ubuntu
+    pkg_mgr: apt
+    architectures:
+      - amd64
+      - arm64
+    releases:
+      - version: "22.04"
+        distro: humble
+        codename: jammy
+        repository_config_sha256: 110b9a462d55252decb8b7c816f61c2ba0d9890ce5fb93ac504e97cae5860d76
+        status: supported
+      - version: "24.04"
+        distro: jazzy
+        codename: noble
+        repository_config_sha256: f31d84adf5054c7d60ded0e82c0f776a77ea33af53d08f40b9ad7c94cca55296
+        status: supported
+      - version: "26.04"
+        distro: lyrical
+        codename: resolute
+        repository_config_sha256: e70bc980395f4a3b366b9c5e7f8f9b4d63a4064fb115f6ff3bc52f7faa02ef69
+        status: supported
+      - version: "20.04"
+        status: eol
+        message: ROS 2 Foxy for Ubuntu 20.04 has reached end of life. Upgrade to a supported Ubuntu LTS release before running this installer.

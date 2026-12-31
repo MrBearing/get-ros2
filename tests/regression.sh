@@ -18,7 +18,7 @@ sha=$(printf 'test repository package\n' | sha256sum)
 sha=${sha%% *}
 sed -E -e "s|/etc/os-release|$root/os-release|g" \
     -e "s|/opt/ros/|$root/opt/ros/|g" -e "s|/tmp/get-ros2\.|$root/run.|g" \
-    -e "s/BOOTSTRAP_SHA256=[a-f0-9]{64}/BOOTSTRAP_SHA256=$sha/g" \
+    -e "s/REPO_CONFIG_SHA256=[a-f0-9]{64}/REPO_CONFIG_SHA256=$sha/g" \
     "$installer" > "$root/install.sh"
 for distro in humble jazzy lyrical; do
     mkdir -p "$root/opt/ros/$distro"

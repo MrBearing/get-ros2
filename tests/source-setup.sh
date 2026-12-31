@@ -58,7 +58,7 @@ sed -E -e "s|/etc/os-release|$root/os-release|g" \
     -e "s|/etc/ros/rosdep/sources.list.d/20-default.list|$root/rosdep-default.list|g" \
     -e "s|/etc/apt/sources.list.d/ros2.sources|$root/ros2.sources|g" \
     -e "s|/tmp/get-ros2-source\.|$root/run.|g" \
-    -e "s/BOOTSTRAP_SHA256=[a-f0-9]{64}/BOOTSTRAP_SHA256=$sha/g" "$installer" > "$root/setup.sh"
+    -e "s/REPO_CONFIG_SHA256=[a-f0-9]{64}/REPO_CONFIG_SHA256=$sha/g" "$installer" > "$root/setup.sh"
 reset() {
     cat > "$root/config" <<'CONFIG'
 KERNEL=Linux

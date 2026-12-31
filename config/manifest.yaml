@@ -1,0 +1,102 @@
+# Build manifest: the concatenation order of install.sh and setup-source.sh.
+# Read by build.sh (via yq) only, never at runtime.
+#
+# This is the single source of truth for fragment ordering. Both published
+# scripts are assembled from this one list; filtering by target reproduces
+# that target's order exactly, so shared code stays in one place and cannot
+# drift between the two scripts.
+#
+# components[]
+#   path        fragment file, relative to scripts/.
+#   targets     the entry points that include it: install, source, or both.
+#               A component listing neither is a configuration error; a
+#               component listing both is byte-identical shared code
+#               (core/, pkgmgr/).
+#
+# Rules the build enforces:
+#   - every component file exists;
+#   - every scripts/**/*.sh file is listed exactly once (no orphans);
+#   - the first component of each entry point is that entry point's header
+#     (the only fragment permitted to carry a shebang).
+#
+# Layout convention (human-managed):
+#   - group entries by layer with a comment between groups;
+#   - shared components (install + source) sit at the position where both
+#     entry points need them; entry-point-specific ones interleave freely.
+
+components:
+  # ---- entry-point header (the only shebang) ----
+  - path: core/header-install.sh
+    targets: [install]
+  - path: core/header-source.sh
+    targets: [source]
+
+  # ---- shared output helpers ----
+  - path: core/output.sh
+    targets: [install, source]
+
+  # ---- argument parsing and platform detection ----
+  - path: bootstrap/usage-install.sh
+    targets: [install]
+  - path: bootstrap/usage-source.sh
+    targets: [source]
+  - path: bootstrap/parse-args-install.sh
+    targets: [install]
+  - path: bootstrap/parse-args-source.sh
+    targets: [source]
+  - path: bootstrap/detect-platform-install.sh
+    targets: [install]
+  - path: bootstrap/detect-platform-source.sh
+    targets: [source]
+  - path: bootstrap/confirm-install.sh
+    targets: [install]
+  - path: bootstrap/confirm-source.sh
+    targets: [source]
+
+  # ---- shared runtime scaffolding ----
+  - path: core/require-privileges.sh
+    targets: [install, source]
+  - path: core/cleanup.sh
+    targets: [install, source]
+  - path: core/init-log-install.sh
+    targets: [install]
+  - path: core/init-log-source.sh
+    targets: [source]
+  - path: core/matches.sh
+    targets: [install, source]
+  - path: features/diagnose-install.sh
+    targets: [install]
+  - path: features/diagnose-source.sh
+    targets: [source]
+  - path: core/run.sh
+    targets: [install, source]
+  - path: core/run-root.sh
+    targets: [install, source]
+
+  # ---- package-manager layer (dispatch + apt adapter + repository) ----
+  - path: pkgmgr/apt/apt.sh
+    targets: [install, source]
+  - path: pkgmgr/pkg-dispatch.sh
+    targets: [install, source]
+  - path: pkgmgr/apt/repository-install.sh
+    targets: [install]
+  - path: pkgmgr/apt/repository-source.sh
+    targets: [source]
+
+  # ---- source-build user selection and environment ----
+  - path: bootstrap/select-user-source.sh
+    targets: [source]
+  - path: core/run-user-source.sh
+    targets: [source]
+  - path: features/prepare-source-environment.sh
+    targets: [source]
+  - path: features/next-steps-source.sh
+    targets: [source]
+
+  # ---- feature entry and top-level main ----
+  - path: features/install-ros.sh
+    targets: [install]
+  - path: core/entrypoint-install.sh
+    targets: [install]
+  - path: core/entrypoint-source.sh
+    targets: [source]
