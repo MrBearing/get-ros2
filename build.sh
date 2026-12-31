@@ -713,19 +713,27 @@ render() {
 }
 
 generate_to() {
-    TARGET_DIR=$1
-    check_manifests
-    render "$install_fragments" > "$TARGET_DIR/install.sh" ||
-        fail 'unable to render install.sh'
-    render "$source_fragments" > "$TARGET_DIR/setup-source.sh" ||
-        fail 'unable to render setup-source.sh'
-    if grep -q '#@' "$TARGET_DIR/install.sh" "$TARGET_DIR/setup-source.sh"; then
-        fail 'unexpanded marker left in the generated output'
-    fi
-    chmod 755 "$TARGET_DIR/install.sh" "$TARGET_DIR/setup-source.sh"
-    # Every output must parse as POSIX sh before it is ever published.
-    sh -n "$TARGET_DIR/install.sh" || fail 'generated install.sh does not parse'
-    sh -n "$TARGET_DIR/setup-source.sh" || fail 'generated setup-source.sh does not parse'
+    (
+        TARGET_DIR=$1
+        check_manifests
+        STAGING_DIR=$(mktemp -d) || fail 'unable to create a temporary directory'
+        trap 'rm -rf "$STAGING_DIR"' 0
+        trap 'exit 1' INT TERM
+        render "$install_fragments" > "$STAGING_DIR/install.sh" ||
+            fail 'unable to render install.sh'
+        render "$source_fragments" > "$STAGING_DIR/setup-source.sh" ||
+            fail 'unable to render setup-source.sh'
+        if grep -q '#@' "$STAGING_DIR/install.sh" "$STAGING_DIR/setup-source.sh"; then
+            fail 'unexpanded marker left in the generated output'
+        fi
+        chmod 755 "$STAGING_DIR/install.sh" "$STAGING_DIR/setup-source.sh" ||
+            fail 'unable to set generated script permissions'
+        # Validate both outputs before replacing either published script.
+        sh -n "$STAGING_DIR/install.sh" || fail 'generated install.sh does not parse'
+        sh -n "$STAGING_DIR/setup-source.sh" || fail 'generated setup-source.sh does not parse'
+        mv "$STAGING_DIR/install.sh" "$STAGING_DIR/setup-source.sh" "$TARGET_DIR/" ||
+            fail 'unable to publish generated scripts'
+    ) || fail 'unable to generate published scripts'
 }
 
 usage() {
