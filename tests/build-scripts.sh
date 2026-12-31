@@ -205,6 +205,55 @@ config_probe 'missing distributions key' distros.yaml \
     's/^distributions:/distro:/' 'missing or empty distributions'
 ok 'malformed YAML config aborts the build with a named reason'
 
+copy_repo "$sandbox/architecture"
+sed -i '/^      - arm64$/d' "$sandbox/architecture/config/platforms.yaml"
+sh "$sandbox/architecture/build.sh" >/dev/null ||
+    fail 'a single architecture was rejected'
+grep -Fq 'amd64)' "$sandbox/architecture/install.sh" ||
+    fail 'generated installer does not include the single architecture'
+sed -i -e 's/^    architectures:$/    architectures: []/' \
+    -e '/^      - amd64$/d' "$sandbox/architecture/config/platforms.yaml"
+sh "$sandbox/architecture/build.sh" >/dev/null 2>"$sandbox/architecture.err" &&
+    fail 'an empty architecture list was accepted'
+grep -q 'arch_row needs <id> <arch>' "$sandbox/architecture.err" ||
+    fail 'the empty architecture list was not identified'
+ok 'single architecture is accepted and an empty list is rejected'
+
+mkdir -p "$sandbox/old-yq"
+cat > "$sandbox/old-yq/yq" <<'EOF'
+#!/bin/sh
+if [ "$1" = --version ]; then
+    echo 'yq (https://github.com/mikefarah/yq/) version v4.53.3'
+    exit 0
+fi
+exit 1
+EOF
+chmod +x "$sandbox/old-yq/yq"
+PATH="$sandbox/old-yq:$PATH" sh "$root/build.sh" --check >/dev/null 2>"$sandbox/old-yq.err" &&
+    fail 'yq without conditional syntax was accepted'
+grep -q 'yq must support if/then/elif/else/end' "$sandbox/old-yq.err" ||
+    fail 'unsupported yq syntax was not identified'
+ok 'yq without required conditional syntax fails before reading config'
+
+mkdir -p "$sandbox/failing-yq"
+real_yq=$(command -v yq)
+cat > "$sandbox/failing-yq/yq" <<'EOF'
+#!/bin/sh
+case "${2-}" in
+    *'.platforms[] as $os'*)
+        echo 'partial result'
+        exit 1 ;;
+esac
+exec "$REAL_YQ" "$@"
+EOF
+chmod +x "$sandbox/failing-yq/yq"
+PATH="$sandbox/failing-yq:$PATH" REAL_YQ="$real_yq" \
+    sh "$root/build.sh" --check >/dev/null 2>"$sandbox/failing-yq.err" &&
+    fail 'partial platform data from a failed yq was accepted'
+grep -q 'config/platforms.yaml: cannot read platforms' "$sandbox/failing-yq.err" ||
+    fail 'platform extraction failure was not identified'
+ok 'failed platform extraction is rejected even with partial output'
+
 # 12b. Package-manager seam guards: the dispatcher must stay wired.
 copy_repo "$sandbox/pkgmgr"
 sed -i 's/pkg_mgr: apt/pkg_mgr: dnf/' "$sandbox/pkgmgr/config/platforms.yaml"
@@ -239,6 +288,16 @@ sh "$sandbox/pkgmgr5/build.sh" --check >/dev/null 2>"$sandbox/pkgmgr5.err" &&
     fail 'a target without its own apt_setup_repository() was accepted'
 grep -q 'in a source fragment' "$sandbox/pkgmgr5.err" ||
     fail 'the per-target repository guard named the wrong problem'
+for target in install source; do
+    copy_repo "$sandbox/missing-adapter-$target"
+    if [ "$target" = install ]; then other=source; else other=install; fi
+    sed -i "/path: pkgmgr\/apt\/apt.sh/{n;s/\[install, source\]/[$other]/;}" \
+        "$sandbox/missing-adapter-$target/config/manifest.yaml"
+    sh "$sandbox/missing-adapter-$target/build.sh" --check >/dev/null 2>"$sandbox/missing-adapter.err" &&
+        fail "a missing $target adapter was accepted"
+    grep -q "missing from $target fragments" "$sandbox/missing-adapter.err" ||
+        fail "the missing $target adapter was not identified"
+done
 ok 'the pkg_* dispatch seam refuses unknown managers and missing adapters'
 
 # 13. A fragment may not be listed more than once.

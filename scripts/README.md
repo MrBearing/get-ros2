@@ -13,8 +13,9 @@ sh build.sh --print-manifest   # list "<target>\t<fragment>" in concatenation or
 `build.sh` is POSIX sh and deterministic: two runs produce byte-identical
 output, and `--check` never writes into the repository (CI mounts it
 read-only). Its one dependency is [mikefarah yq](https://github.com/mikefarah/yq)
-v4, used only to read the YAML config tables (the published scripts stay
-dependency-free). GitHub's hosted Ubuntu runners ship `yq` pre-installed; to
+v4.54.1 or later, used only to read the YAML config tables (the published
+scripts stay dependency-free). GitHub's hosted Ubuntu runners ship `yq`
+pre-installed; to
 install it locally, download the binary and verify its published SHA-256
 (same pin-the-checksum convention as the repository configuration packages):
 
@@ -26,8 +27,8 @@ echo '129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973  yq' |
     sha256sum -c && chmod +x yq && sudo mv yq /usr/local/bin/
 ```
 
-`build.sh` refuses to run under a different `yq` (python-yq, v3) so the query
-language cannot silently change. `tests/build-scripts.sh` enforces the build
+`build.sh` checks the yq flavour and required query syntax before reading
+configuration. `tests/build-scripts.sh` enforces the build
 contracts, plus config-table validation, on every push.
 
 ## Layout
@@ -87,8 +88,9 @@ adapter:
 
 Adapters implement the same signature: `$1` is the human-readable step name
 passed to `run_root`, the rest are arguments. `build.sh` refuses to generate
-when a `pkg_mgr` named by an OS entry has no adapter defining every operation,
-so a new package manager cannot half-work.
+when a `pkg_mgr` named by an OS entry has no adapter defining every operation
+or its adapter is missing from either generated script. Repository setup must
+also be defined for each script.
 
 ## Markers
 

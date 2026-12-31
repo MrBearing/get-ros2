@@ -33,9 +33,8 @@ fail() {
 }
 
 # The config tables are YAML; yq is the only build dependency (GitHub's
-# hosted Ubuntu runners ship mikefarah yq 4.x pre-installed; locally see
-# scripts/README.md). A python-yq or a v3 binary would silently change the
-# query language, so pin the flavour and the major version.
+# hosted Ubuntu runners ship mikefarah yq pre-installed; locally see
+# scripts/README.md). Check both the flavour and the required query syntax.
 command -v yq >/dev/null 2>&1 ||
     fail 'yq (https://github.com/mikefarah/yq) is required to build; see scripts/README.md'
 yq_version=$(yq --version 2>/dev/null) ||
@@ -44,6 +43,10 @@ case $yq_version in
     *'mikefarah/yq'*' v4.'*) ;;
     *) fail "yq v4 (mikefarah) is required, found: $yq_version" ;;
 esac
+yq_probe=$(yq -n -r 'if true then "ok" elif false then "bad" else "bad" end' 2>/dev/null) ||
+    fail 'yq must support if/then/elif/else/end (mikefarah yq v4.54.1 or later)'
+[ "$yq_probe" = ok ] ||
+    fail 'yq must support if/then/elif/else/end (mikefarah yq v4.54.1 or later)'
 
 # Fragment order for each entry point lives in config/manifest.yaml (one
 # component per fragment, tagged install and/or source). Filtering that list
@@ -95,6 +98,7 @@ platform_data=$(yq -r '
     (.platforms[] | "os_row " + .id + " " + .display + " " + .pkg_mgr),
     (.platforms[] | "arch_row " + .id + " " + (.architectures | join(" ")))
 ' "$CONFIG/platforms.yaml" 2>/dev/null) ||
+    fail 'config/platforms.yaml: cannot read platforms[]'
 [ -n "$platform_data" ] ||
     fail 'config/platforms.yaml: missing or empty platforms[] list'
 distro_rows=$(yq -r '.distributions[] | "distro_row " + .name + " " + (.targets | join(" "))' \
@@ -311,7 +315,7 @@ validate_config() {
                 esac
                 ;;
             arch_row)
-                [ "$#" -ge 3 ] || fail "arch_row needs <id> <arch>...: $row"
+                [ "$#" -ge 2 ] || fail "arch_row needs <id> <arch>...: $row"
                 os_exists "$1" || fail "arch_row for unknown os id: $1"
                 shift
                 for arch in "$@"; do
@@ -455,8 +459,11 @@ validate_pkg_adapters() {
         # The generated scripts only contain their own target's fragments,
         # so each target must define the function in one of those.
         for target in install source; do
+            target_fragments=$(fragments_for "$target")
+            printf '%s\n' "$target_fragments" | grep -Fxq "pkgmgr/$mgr/$mgr.sh" ||
+                fail "adapter scripts/pkgmgr/$mgr/$mgr.sh is missing from $target fragments"
             defined=
-            for fragment in $(fragments_for "$target"); do
+            for fragment in $target_fragments; do
                 case $fragment in
                     "pkgmgr/$mgr/"*)
                         if grep -q "^${mgr}_setup_repository()" "$SCRIPTS/$fragment" 2>/dev/null; then
